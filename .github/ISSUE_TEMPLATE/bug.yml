@@ -1,0 +1,13 @@
+name: Relatar um bug
+description: Algo do estúdio, da sala ou dos convites falhou
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Para vulnerabilidades, use o canal privado do SECURITY.md. Remova chaves, links privados e nomes de participantes.
+  - type: textarea
+    attributes:
+      label: Passos para reproduzir e resultado esperado
+      description: Inclua o papel na sessão, a versão do navegador e se usava hospedagem própria ou gerenciada.
+    validations:
+      required: true

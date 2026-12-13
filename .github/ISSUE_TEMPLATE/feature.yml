@@ -1,0 +1,10 @@
+name: Sugerir uma funcionalidade
+description: Uma melhoria para dirigir sessões de RPG
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: Qual problema acontece durante a mesa?
+      description: Descreva o fluxo atual e como a mudança ajudaria.
+    validations:
+      required: true

@@ -1,0 +1,16 @@
+services:
+  director:
+    build: .
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:3000:3000"
+    env_file: .env
+  livekit:
+    profiles: ["rtc"]
+    image: livekit/livekit-server:v1.14.0
+    restart: unless-stopped
+    network_mode: host
+    command: ["--config", "/etc/livekit.yml"]
+    volumes:
+      - "./.local-livekit.yml:/etc/livekit.yml:ro"

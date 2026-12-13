@@ -1,0 +1,9 @@
+node_modules
+.next
+.git
+.env*
+.private-art
+.local-livekit.yml
+*.tsbuildinfo
+test-results
+playwright-report

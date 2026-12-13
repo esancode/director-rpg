@@ -1,0 +1,10 @@
+name: Corrigir a documentação
+description: Uma instrução está incompleta ou não funcionou
+labels: [documentation]
+body:
+  - type: textarea
+    attributes:
+      label: Página, instrução e ambiente de uso
+      description: Indique qual documento leu e o que esperava conseguir.
+    validations:
+      required: true
