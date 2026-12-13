@@ -34,7 +34,7 @@ export default async function Home() {
         <p className="muted">Gratuito, de código aberto e sem anúncios. Hospede na sua própria infraestrutura.</p>
       </div>
       <figure className="public-preview">
-        <img width={1440} height={900} src="/capturas/estudio.png" alt="Captura do estúdio Director RPG com preview da transmissão, lista de jogadores, direção sonora e faixa de cenas." fetchPriority="high" />
+        <img width={1440} height={900} src="/capturas/estudio-director-rpg.png" alt="Captura do estúdio Director RPG com preview da transmissão, lista de jogadores, direção sonora e faixa de cenas." fetchPriority="high" />
         <figcaption>Estúdio do mestre com a campanha modelo O Outro Lado.</figcaption>
       </figure>
     </section>

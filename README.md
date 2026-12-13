@@ -8,7 +8,7 @@ O Director RPG é uma ferramenta gratuita, sem anúncios e de código aberto par
 
 [Abrir a beta do Director RPG](https://director-rpg.vercel.app) · [Experimentar sem conta](https://director-rpg.vercel.app/demo)
 
-![Estúdio local do Director RPG com a campanha modelo O Outro Lado](public/capturas/estudio.png)
+![Estúdio local do Director RPG com a nova marca e a campanha modelo O Outro Lado](public/capturas/estudio-director-rpg.png)
 
 ## O que você pode fazer
 
