@@ -1,8 +1,8 @@
-import Link from "next/link";
+import { Brand } from "@/components/brand";
 
 export default function PrivacyPage() {
   return <main id="conteudo" className="public-document">
-    <Link href="/">← Director RPG</Link>
+    <Brand href="/" />
     <h1>Privacidade nas sessões</h1>
     <h2>Contas e convites</h2>
     <p>O serviço de autenticação guarda o cadastro do mestre. O Director guarda suas campanhas, configurações e arquivos. Jogadores usam um nome de exibição e um convite. Espectadores entram pelo link fornecido pelo mestre. Cookies privados mantêm o acesso e o vínculo com a sessão.</p>

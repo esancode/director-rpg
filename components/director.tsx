@@ -24,7 +24,7 @@ import { useDirectorMusic } from "./music-player";
 import { LiveStage, safeLink, Stage, warmOverlay } from "./stage";
 import { CampaignPicker } from "./campaign-picker";
 import { SceneDesk } from "./scene-desk";
-import { version } from "@/lib/i18n";
+import { Brand } from "@/components/brand";
 
 type Page = "direction" | "scenes" | "overlays" | "music" | "settings";
 type Command = { action: string; [key: string]: unknown };
@@ -389,7 +389,7 @@ export function Director({ hosted }: { hosted: boolean }) {
   const toast = notice && <div className={"toast " + (notice.error ? "toast-error" : "")} role={notice.error ? "alert" : "status"}>{notice.text}<button className="icon-btn" title="Fechar aviso" onClick={() => setNotice(null)}><X /></button></div>;
   if (!studio || !stage || accessClosed) return <main className="access-shell">
     <div className="access-card panel">
-      <Brand />
+      <Brand showVersion />
       {loading ? <p role="status">Carregando estúdio…</p> : accessClosed
         ? <p>Abra o seu link privado do mestre para continuar.</p>
         : <button className="btn" onClick={() => run(load)}>Tentar novamente</button>}
@@ -431,7 +431,7 @@ export function Director({ hosted }: { hosted: boolean }) {
 
   return <div className="director-shell">
     <header className="topbar">
-      <Brand />
+      <Brand showVersion />
       <CampaignPicker studio={studio} assets={assets} hosted={hosted} disabled={!!editor || importing || captureBusy || busy}
         onChange={act} onSelect={() => { setCampaignName(null); navigate("direction"); }} />
       <div className={"session-status " + (session ? "is-live" : "")}><span><CircleDot size={16} />{session ? (hosted ? "Ao vivo" : "Sessão local") : "Em espera"}</span><Clock start={session?.startedAt} /></div>
@@ -625,9 +625,6 @@ export function Director({ hosted }: { hosted: boolean }) {
   </div>;
 }
 
-export function Brand() {
-  return <div className="brand"><span className="brand-mark"><Aperture /></span><strong>Director RPG</strong><small>v{version}</small></div>;
-}
 
 function UsersIcon() {
   return <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/></svg>;

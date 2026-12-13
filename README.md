@@ -1,6 +1,8 @@
-# Director RPG
+<p align="center"><img src="public/brand/simbolo.svg" alt="" width="128" height="88"></p>
 
-**Você conta a história. O Director cuida da experiência.**
+<h1 align="center">Director RPG</h1>
+
+<p align="center"><strong>Você conta a história. O Director cuida da experiência.</strong></p>
 
 O Director RPG é uma ferramenta gratuita, sem anúncios e de código aberto para mestres de RPG de mesa. Reúne câmeras, microfones, overlays, músicas e mapas em um estúdio de direção audiovisual.
 
@@ -49,6 +51,7 @@ npm run start
 - [Instalação, variáveis e hospedagem própria](docs/HOSPEDAGEM.md)
 - [Privacidade e dados](docs/PRIVACIDADE.md)
 - [Roadmap](docs/ROADMAP.md) e [changelog](CHANGELOG.md)
+- [Identidade visual e arquivos para divulgação](docs/MARCA.md)
 - [Notas e checklist da beta](docs/BETA.md) e [relatório de auditoria](docs/AUDITORIA-BETA.md)
 
 Haverá diferenças de codecs, autoplay e captura entre navegadores. Endereços de iframes já mostrados continuam sujeitos ao serviço externo. O navegador do mestre precisa transmitir a música e permanecer aberto para manter a captura de tela. A troca de campanhas com sessão ativa pede confirmação. Franquias, banda, armazenamento, e-mail e hospedagem podem gerar custos do operador.

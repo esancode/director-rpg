@@ -1,7 +1,8 @@
 /* eslint-disable @next/next/no-img-element -- static screenshot of the actual demo */
 import Link from "next/link";
 import { connection } from "next/server";
-import { Aperture, Camera, Clapperboard, Eye, Headphones, ImageIcon, Link2, Monitor, Waves } from "lucide-react";
+import { Camera, Clapperboard, Eye, Headphones, ImageIcon, Link2, Monitor, Waves } from "lucide-react";
+import { Brand } from "@/components/brand";
 import { publicHttps } from "@/lib/policy";
 import { ptBR, version } from "@/lib/i18n";
 
@@ -18,7 +19,7 @@ export default async function Home() {
   const labels = ptBR.publicHome;
   return <main id="conteudo" className="public-home">
     <header className="public-nav">
-      <Link href="/" className="brand"><span className="brand-mark"><Aperture /></span><strong>Director RPG</strong></Link>
+      <Brand href="/" />
       <nav aria-label="Navegação pública"><Link href="/guia">Documentação</Link><Link href="/estudio">Entrar</Link></nav>
     </header>
     <section className="public-intro">

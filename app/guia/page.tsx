@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { connection } from "next/server";
+import { Brand } from "@/components/brand";
 import { publicHttps } from "@/lib/policy";
 
 export default async function GuidePage() {
   await connection();
   const repository = publicHttps(process.env.DIRECTOR_REPOSITORY_URL);
   return <main id="conteudo" className="public-document">
-    <Link href="/">← Director RPG</Link>
+    <Brand href="/" />
     <h1>Guia do mestre</h1>
     <ol>
       <li>Abra o <Link href="/estudio">estúdio</Link>. No seletor da barra superior, use <strong>Nova campanha</strong> ou explore os três overlays de O Outro Lado.</li>

@@ -1,6 +1,7 @@
 "use client";
 
-import { Aperture, Camera, CameraOff, Clock3, LogOut, Maximize, Mic, MicOff, Music2, Settings, Video, VolumeX } from "lucide-react";
+import { Camera, CameraOff, Clock3, LogOut, Maximize, Mic, MicOff, Music2, Settings, Video, VolumeX } from "lucide-react";
+import { Brand } from "@/components/brand";
 import { ConnectionState, RoomEvent } from "livekit-client";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError, fullscreen, message, type MediaTicket } from "@/lib/client";
@@ -81,7 +82,7 @@ export function Audience({ session, invite }: { session: string; invite: string 
     saveMirror={async mirrored => { await api({ action: "guestCameraMirror", session, invite, mirrored }); await refresh(); }} />;
 
   return <main className="access-shell"><section className="access-card panel">
-    <div className="brand"><span className="brand-mark"><Aperture /></span><strong>Director RPG</strong></div>
+    <Brand />
     <h1>{left ? "Você saiu da sessão" : guest?.campaign ?? "Entrada da sessão"}</h1>
     {left ? <button className="btn" onClick={() => { latest.current = -1; setGuest(null); setTerminal(false); setLeft(false); }}>Voltar ao convite</button> : <>
       {!guest && <p role={error ? "alert" : "status"}>{error || "Verificando convite…"}</p>}
