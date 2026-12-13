@@ -8,6 +8,7 @@ import type { AssetSource } from "@/lib/client";
 import { assetNames, type Layer, type PublicStage } from "@/lib/model";
 import { publicHttps } from "@/lib/policy";
 import { TrackVideo, videoTrack } from "./media";
+import { useTranslation } from "@/components/language";
 
 export const layerPosition = (l: Layer): CSSProperties => ({
   left: l.x * 100 + "%", top: l.y * 100 + "%", width: l.w * 100 + "%", height: l.h * 100 + "%",
@@ -19,8 +20,9 @@ export function safeLink(value?: string) {
 export function Stage({ stage, room = null, assets, preview = false, localCapture }: {
   stage: PublicStage; room?: Room | null; assets: AssetSource; preview?: boolean; localCapture?: MediaStream | null;
 }) {
+  const t = useTranslation();
   const { overlay } = stage;
-  if (!overlay) return <div className="stage stage-empty"><ImageIcon size={28} /><span>Selecione um overlay</span></div>;
+  if (!overlay) return <div className="stage stage-empty"><ImageIcon size={28} /><span>{t("Selecione um overlay")}</span></div>;
   return <div className="stage" style={{ aspectRatio: overlay.width + "/" + overlay.height, "--composition-ratio": overlay.width / overlay.height } as CSSProperties}>
     {overlay.layers.filter(l => l.visible).map(l => <div className="stage-layer" key={l.id} style={{ ...layerPosition(l), opacity: l.opacity }}>
       <LayerContent layer={l} stage={stage} room={room} assets={assets} preview={preview} localCapture={localCapture} />

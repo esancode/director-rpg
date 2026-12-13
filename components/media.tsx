@@ -5,6 +5,7 @@ import { ConnectionState, RemoteAudioTrack, Room, RoomEvent, Track, type Partici
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { message, type MediaTicket } from "@/lib/client";
 import { musicTrackName } from "@/lib/music-model";
+import { useTranslation } from "@/components/language";
 
 const audioCaptureDefaults = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 export type Devices = { audio?: string; video?: string; microphoneEnabled?: boolean; cameraEnabled?: boolean };
@@ -25,7 +26,8 @@ export function useCameraMirror(mirrored: boolean, save: (next: boolean) => Prom
 export function CameraMirrorButton({ active, disabled, onClick }: {
   active: boolean; disabled: boolean; onClick: () => void;
 }) {
-  return <button type="button" className="icon-btn camera-mirror" title="Espelhar câmera" aria-label="Espelhar câmera"
+  const t = useTranslation();
+  return <button type="button" className="icon-btn camera-mirror" title={t("Espelhar câmera")} aria-label={t("Espelhar câmera")}
     aria-pressed={active} disabled={disabled} onClick={onClick}><FlipHorizontal2 aria-hidden="true" /></button>;
 }
 
@@ -151,6 +153,7 @@ function AudioTrack({ track, volume, kind }: { track: RemoteAudioTrack; volume: 
 export function RoomAudio({ room, volume = 1, musicVolume = 1, volumes = {} }: {
   room: Room | null; volume?: number; musicVolume?: number; volumes?: Record<string, number>;
 }) {
+  const t = useTranslation();
   if (!room) return null;
   return <>
     {[...room.remoteParticipants.values()].flatMap(participant => [...participant.audioTrackPublications.values()].map(p => {
@@ -159,15 +162,16 @@ export function RoomAudio({ room, volume = 1, musicVolume = 1, volumes = {} }: {
       return <AudioTrack key={p.trackSid} track={p.audioTrack} kind={music ? "music" : "voice"}
         volume={music ? musicVolume : (volumes[participant.identity] ?? 1) * volume} />;
     }))}
-    {room.state === ConnectionState.Connected && !room.canPlaybackAudio && <button className="audio-unlock" onClick={() => void room.startAudio().catch(() => undefined)}><Headphones size={16} /> Ativar áudio</button>}
+    {room.state === ConnectionState.Connected && !room.canPlaybackAudio && <button className="audio-unlock" onClick={() => void room.startAudio().catch(() => undefined)}><Headphones size={16} />{t(" Ativar áudio")}</button>}
   </>;
 }
 
 export function ParticipantSignal({ participant }: { participant?: Participant }) {
-  return <span className="participant-signal" aria-label={participant?.isSpeaking ? "Falando" : undefined}>
+  const t = useTranslation();
+  return <span className="participant-signal" aria-label={participant?.isSpeaking ? t("Falando") : undefined}>
     {participant?.isSpeaking && <AudioLines size={16} className="speaking" />}
-    {participant?.isMicrophoneEnabled ? <Mic size={16} aria-label="Microfone ligado" /> : <MicOff size={16} aria-label="Microfone desligado" />}
-    {participant?.isCameraEnabled ? <Camera size={16} aria-label="Câmera ligada" /> : <CameraOff size={16} aria-label="Câmera desligada" />}
+    {participant?.isMicrophoneEnabled ? <Mic size={16} aria-label={t("Microfone ligado")} /> : <MicOff size={16} aria-label={t("Microfone desligado")} />}
+    {participant?.isCameraEnabled ? <Camera size={16} aria-label={t("Câmera ligada")} /> : <CameraOff size={16} aria-label={t("Câmera desligada")} />}
   </span>;
 }
 
@@ -175,6 +179,7 @@ export function DevicesPanel({ room, onError, onSwitch }: {
   room: Room | null; onError: (error: string) => void;
   onSwitch?: (kind: "videoinput" | "audioinput", value: string) => void;
 }) {
+  const t = useTranslation();
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   useEffect(() => {
     const media = navigator.mediaDevices;
@@ -185,13 +190,13 @@ export function DevicesPanel({ room, onError, onSwitch }: {
     return () => media.removeEventListener("devicechange", update);
   }, []);
   return <div className="device-selects">{(["videoinput", "audioinput"] as const).map(kind =>
-    <label key={kind}>{kind === "videoinput" ? "Câmera" : "Microfone"}
+    <label key={kind}>{kind === "videoinput" ? t("Câmera") : t("Microfone")}
       <select defaultValue={room?.getActiveDevice(kind) || "default"} disabled={!room} onChange={e => {
         const value = e.target.value;
         void room?.switchActiveDevice(kind, value).then(() => onSwitch?.(kind, value)).catch(error => onError(captureError(kind === "videoinput" ? "camera" : "microphone", error)));
       }}>
-        <option value="default">Dispositivo padrão</option>
-        {devices.filter(d => d.kind === kind && d.deviceId && d.deviceId !== "default").map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || (kind === "videoinput" ? "Câmera " : "Microfone ") + (i + 1)}</option>)}
+        <option value="default">{t("Dispositivo padrão")}</option>
+        {devices.filter(d => d.kind === kind && d.deviceId && d.deviceId !== "default").map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || (kind === "videoinput" ? t("Câmera ") : t("Microfone ")) + (i + 1)}</option>)}
       </select>
     </label>
   )}</div>;

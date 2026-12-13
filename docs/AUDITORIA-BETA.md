@@ -56,7 +56,6 @@ O projeto mantém os componentes de editor, palco, música e campanhas existente
 
 ### Melhorias opcionais
 
-- Inglês revisado para o estúdio completo. A interface publicada fica em português brasileiro.
 - Documentar guias extras, modelos autorizados da comunidade e métricas locais de consumo.
 
 Referências: [instalação e variáveis](HOSPEDAGEM.md), [licenças](LICENCAS.md), [roteiro](TESTES.md) e [checklist](BETA.md).

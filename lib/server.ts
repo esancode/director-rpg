@@ -5,6 +5,7 @@ import { AccessToken, DataPacket_Kind, RoomServiceClient, TrackSource } from "li
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { newStudio, prepareStudio, type Studio } from "./model";
 import { directorLimits, isSameOrigin } from "./policy";
+import { getTranslation } from "./locale";
 
 export const uuidPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 export const secretPattern = /^[a-zA-Z0-9_-]{32}$/;
@@ -110,7 +111,7 @@ export async function studioRow(key: string, field: "owner" | "session_id" = "ow
   if (error) throw error;
   if (data) return { ...data, state: prepareStudio(data.state) };
   if (field === "session_id") return fail(404, "Sessão encerrada ou convite inválido.");
-  const result = await client.from("director_studios").upsert({ owner: key, state: newStudio() }, { onConflict: "owner", ignoreDuplicates: true });
+  const result = await client.from("director_studios").upsert({ owner: key, state: newStudio(await getTranslation()) }, { onConflict: "owner", ignoreDuplicates: true });
   if (result.error) throw result.error;
   const created = await read();
   if (!created.data) throw created.error ?? new Error("Studio missing");

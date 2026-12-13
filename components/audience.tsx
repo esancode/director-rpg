@@ -8,6 +8,7 @@ import { api, ApiError, fullscreen, message, type MediaTicket } from "@/lib/clie
 import { ownCameraMirrored, type PublicStage } from "@/lib/model";
 import { CameraMirrorButton, captureError, DevicesPanel, RoomAudio, TrackVideo, useCameraMirror, useMedia, Volume, type Devices, type InputKind } from "./media";
 import { LiveStage } from "./stage";
+import { LanguagePicker, useTranslation } from "@/components/language";
 
 type Guest = {
   status: "new" | "pending" | "approved" | "denied";
@@ -19,6 +20,7 @@ type Guest = {
 };
 
 export function Audience({ session, invite }: { session: string; invite: string }) {
+  const t = useTranslation();
   const [guest, setGuest] = useState<Guest | null>(null);
   const deviceKey = "director-devices-" + invite;
   const [devices, updateDevices] = useState<Devices>(() => {
@@ -83,14 +85,15 @@ export function Audience({ session, invite }: { session: string; invite: string 
 
   return <main className="access-shell"><section className="access-card panel">
     <Brand />
-    <h1>{left ? "Você saiu da sessão" : guest?.campaign ?? "Entrada da sessão"}</h1>
-    {left ? <button className="btn" onClick={() => { latest.current = -1; setGuest(null); setTerminal(false); setLeft(false); }}>Voltar ao convite</button> : <>
-      {!guest && <p role={error ? "alert" : "status"}>{error || "Verificando convite…"}</p>}
+    <h1>{left ? t("Você saiu da sessão") : guest?.campaign ?? t("Entrada da sessão")}</h1>
+    {left ? <button className="btn" onClick={() => { latest.current = -1; setGuest(null); setTerminal(false); setLeft(false); }}>{t("Voltar ao convite")}</button> : <>
+      {!guest && <p role={error ? "alert" : "status"}>{error ? t(error) : t("Verificando convite…")}</p>}
       {guest?.status === "new" && <Lobby slot={guest.slotName} onApply={apply} devices={devices} setDevices={setDevices} />}
-      {guest?.status === "pending" && <div className="lobby-status" role="status"><Clock3 /><strong>Aguardando aprovação</strong><p>Quando o mestre aprovar seu pedido, você entrará automaticamente.</p></div>}
-      {guest?.status === "denied" && <p role="status">O mestre recusou a solicitação. Peça um novo convite para tentar novamente.</p>}
-      {guest && error && <p role="alert" className="error-text">{error}</p>}
+      {guest?.status === "pending" && <div className="lobby-status" role="status"><Clock3 /><strong>{t("Aguardando aprovação")}</strong><p>{t("Quando o mestre aprovar seu pedido, você entrará automaticamente.")}</p></div>}
+      {guest?.status === "denied" && <p role="status">{t("O mestre recusou a solicitação. Peça um novo convite para tentar novamente.")}</p>}
+      {guest && error && <p role="alert" className="error-text">{t(error)}</p>}
     </>}
+    <LanguagePicker />
   </section></main>;
 }
 
@@ -100,6 +103,7 @@ const lobbyInputs = [
 ] as const;
 
 function Lobby({ slot, onApply, devices, setDevices }: { slot?: string; onApply: (name: string) => Promise<void>; devices: Devices; setDevices: (devices: Devices) => void }) {
+  const t = useTranslation();
   const [items, setItems] = useState<MediaDeviceInfo[]>([]);
   const [streams, setStreams] = useState<Partial<Record<InputKind, MediaStream>>>({});
   const [testing, setTesting] = useState<InputKind | null>(null);
@@ -188,41 +192,41 @@ function Lobby({ slot, onApply, devices, setDevices }: { slot?: string; onApply:
     finally { if (mounted.current) setSending(false); }
   }
   return <form onSubmit={submit}>
-    <p className="muted">{slot ? "Espaço de câmera · " + slot : "Prepare seus dispositivos"}</p>
-    <label>Seu nome<input required maxLength={60} name="name" autoComplete="name" placeholder="Como você quer aparecer?" /></label>
+    <p className="muted">{slot ? t("Espaço de câmera · ") + slot : t("Prepare seus dispositivos")}</p>
+    <label>{t("Seu nome")}<input required maxLength={60} name="name" autoComplete="name" placeholder={t("Como você quer aparecer?")} /></label>
     {lobbyInputs.map(({ kind, device, deviceType, label, enabled, Icon }) => {
       const available = items.filter(item => item.kind === deviceType && item.deviceId && item.deviceId !== "default");
       const selected = devices[device] ?? "";
       const disabled = testing !== null || sending;
       return <fieldset className="lobby-device" key={kind}>
-        <legend>{label}</legend>
+        <legend>{t(label)}</legend>
         <div className="lobby-input">
-          <select aria-label={label + " selecionado"} disabled={disabled} value={selected} onChange={e => {
+          <select aria-label={t("{device} selecionado", { device: t(label) })} disabled={disabled} value={selected} onChange={e => {
             const next = e.target.value || undefined;
             setDevices({ [device]: next });
             if (streams[kind]) void test(kind, next);
             else setIssues(current => ({ ...current, [kind]: undefined }));
           }}>
-            <option value="">Dispositivo padrão</option>
-            {selected && !available.some(d => d.deviceId === selected) && <option value={selected}>Dispositivo salvo</option>}
-            {available.map((item, i) => <option value={item.deviceId} key={item.deviceId}>{item.label || label + " " + (i + 1)}</option>)}
+            <option value="">{t("Dispositivo padrão")}</option>
+            {selected && !available.some(d => d.deviceId === selected) && <option value={selected}>{t("Dispositivo salvo")}</option>}
+            {available.map((item, i) => <option value={item.deviceId} key={item.deviceId}>{item.label || t(label) + " " + (i + 1)}</option>)}
           </select>
           <button type="button" className="btn" disabled={disabled} onClick={() => void test(kind, devices[device])}>
-            <Icon /> {testing === kind ? "Liberando…" : "Testar " + label.toLowerCase()}
+            <Icon /> {testing === kind ? t("Liberando…") : t("Testar {device}", { device: t(label).toLowerCase() })}
           </button>
         </div>
         {kind === "camera"
           ? <div className="lobby-video">{streams.camera ? <TrackVideo stream={streams.camera} style={{ transform: "scaleX(-1)" }} /> : <CameraOff size={24} />}</div>
-          : <label className="meter-label">Nível do microfone<meter min={0} max={1} ref={meter} aria-label="Nível do microfone" />{streams.microphone && <small>Fale para conferir o nível.</small>}</label>}
-        {issues[kind] && <small role="alert" className="error-text">{issues[kind]}</small>}
+          : <label className="meter-label">{t("Nível do microfone")}<meter min={0} max={1} ref={meter} aria-label={t("Nível do microfone")} />{streams.microphone && <small>{t("Fale para conferir o nível.")}</small>}</label>}
+        {issues[kind] && <small role="alert" className="error-text">{t(issues[kind]!)}</small>}
         <label className="lobby-check"><input type="checkbox" checked={devices[enabled] ?? false} onChange={e => setDevices({ [enabled]: e.target.checked })} />
-          {kind === "camera" ? "Entrar com a câmera ligada" : "Entrar com o microfone ligado"}
+          {kind === "camera" ? t("Entrar com a câmera ligada") : t("Entrar com o microfone ligado")}
         </label>
       </fieldset>;
     })}
-    {!streams.camera && !streams.microphone && <small className="muted">Se a lista só mostrar o dispositivo padrão, faça o teste e permita o acesso para ver as outras entradas.</small>}
-    {error && <small role="alert" className="error-text">{error}</small>}
-    <button className="btn primary" disabled={sending || testing !== null}>{sending ? "Enviando pedido…" : "Solicitar entrada"}</button>
+    {!streams.camera && !streams.microphone && <small className="muted">{t("Se a lista só mostrar o dispositivo padrão, faça o teste e permita o acesso para ver as outras entradas.")}</small>}
+    {error && <small role="alert" className="error-text">{t(error)}</small>}
+    <button className="btn primary" disabled={sending || testing !== null}>{sending ? t("Enviando pedido…") : t("Solicitar entrada")}</button>
   </form>;
 }
 
@@ -231,6 +235,7 @@ function GuestStage({ guest, session, query, devices, setDevices, ticket, leave,
   setDevices: (devices: Devices) => void; refresh: () => Promise<void>; syncError: string;
   saveMirror: (mirrored: boolean) => Promise<void>;
 }) {
+  const t = useTranslation();
   const hostless = guest.role === "spectator";
   const media = useMedia(session, ticket, devices, !hostless);
   const [show, setShow] = useState(true);
@@ -283,12 +288,12 @@ function GuestStage({ guest, session, query, devices, setDevices, ticket, leave,
     <RoomAudio room={room} volume={volume} musicVolume={muteMusic ? 0 : musicVolume} />
     {ready && !hostless && (local?.isCameraEnabled || local?.isMicrophoneEnabled) &&
       <span className="guest-broadcasting" role="status">{local.isCameraEnabled && local.isMicrophoneEnabled
-        ? "Câmera e microfone ativos" : local.isCameraEnabled ? "Câmera ativa" : "Microfone ativo"}</span>}
-    {!ready && !media.error && <div className="guest-connection" role="status">{room?.state === ConnectionState.Reconnecting ? "Reconectando…" : "Conectando à transmissão…"}</div>}
+        ? t("Câmera e microfone ativos") : local.isCameraEnabled ? t("Câmera ativa") : t("Microfone ativo")}</span>}
+    {!ready && !media.error && <div className="guest-connection" role="status">{room?.state === ConnectionState.Reconnecting ? t("Reconectando…") : t("Conectando à transmissão…")}</div>}
     {(media.error || error || syncError || deviceMessage) && <div className="guest-connection error-text" role="alert">
-      {error || media.error || syncError || deviceMessage}
-      {media.error ? <button className="btn" onClick={media.retry}>Reconectar</button>
-        : ready && !hostless && <button className="btn" onClick={() => { setSettings(true); wake(); }}>Dispositivos</button>}
+      {t(error || media.error || syncError || deviceMessage || "")}
+      {media.error ? <button className="btn" onClick={media.retry}>{t("Reconectar")}</button>
+        : ready && !hostless && <button className="btn" onClick={() => { setSettings(true); wake(); }}>{t("Dispositivos")}</button>}
     </div>}
     <div className="guest-dock-edge" aria-hidden="true" onPointerEnter={wake} />
     <div className={"guest-dock " + (show || settings ? "visible" : "")} onFocus={wake}>
@@ -297,28 +302,29 @@ function GuestStage({ guest, session, query, devices, setDevices, ticket, leave,
         setDevices({ [kind === "videoinput" ? "video" : "audio"]: value });
       }} />}
         <div className="guest-volume-settings">
-          <div><span>Vozes</span><Volume label="Volume das vozes" value={volume} onChange={setVolume} /></div>
-          <div><span>Música</span><Volume label="Volume da música" value={musicVolume} onChange={setMusicVolume} /></div>
+          <div><span>{t("Vozes")}</span><Volume label={t("Volume das vozes")} value={volume} onChange={setVolume} /></div>
+          <div><span>{t("Música")}</span><Volume label={t("Volume da música")} value={musicVolume} onChange={setMusicVolume} /></div>
         </div>
+      <LanguagePicker />
       </div>}
-      <div className="guest-controls" aria-label="Controles da sessão">
+      <div className="guest-controls" aria-label={t("Controles da sessão")}>
         {!hostless && <>
-          <button className="icon-btn" title={local?.isMicrophoneEnabled ? "Desligar microfone" : "Ligar microfone"} disabled={!ready} aria-pressed={!!local?.isMicrophoneEnabled} onClick={() => run(async () => {
+          <button className="icon-btn" title={local?.isMicrophoneEnabled ? t("Desligar microfone") : t("Ligar microfone")} disabled={!ready} aria-pressed={!!local?.isMicrophoneEnabled} onClick={() => run(async () => {
             const enabled = !local?.isMicrophoneEnabled;
             await local?.setMicrophoneEnabled(enabled, { deviceId: devices.audio });
             setDevices({ microphoneEnabled: enabled });
           }, "microphone")}>{local?.isMicrophoneEnabled ? <Mic /> : <MicOff />}</button>
-          <button className="icon-btn" title={local?.isCameraEnabled ? "Desligar câmera" : "Ligar câmera"} disabled={!ready} aria-pressed={!!local?.isCameraEnabled} onClick={() => run(async () => {
+          <button className="icon-btn" title={local?.isCameraEnabled ? t("Desligar câmera") : t("Ligar câmera")} disabled={!ready} aria-pressed={!!local?.isCameraEnabled} onClick={() => run(async () => {
             const enabled = !local?.isCameraEnabled;
             await local?.setCameraEnabled(enabled, { deviceId: devices.video, resolution: media.resolution });
             setDevices({ cameraEnabled: enabled });
           }, "camera")}>{local?.isCameraEnabled ? <Camera /> : <CameraOff />}</button>
           <CameraMirrorButton active={mirror.active} disabled={!ready || !identity || mirror.pending} onClick={mirror.toggle} />
         </>}
-        <button className="icon-btn" title={muteMusic ? "Ativar música local" : "Silenciar música local"} aria-pressed={muteMusic} onClick={() => setMuteMusic(!muteMusic)}>{muteMusic ? <VolumeX /> : <Music2 />}</button>
-        <button className="icon-btn" title={hostless ? "Volume" : "Dispositivos e volume"} aria-expanded={settings} onClick={() => setSettings(!settings)}><Settings /></button>
-        <button className="icon-btn" title="Tela cheia" onClick={() => frame.current && run(() => fullscreen(frame.current!))}><Maximize /></button>
-        <button className="icon-btn danger-text" title="Sair da sessão" disabled={busy} onClick={() => run(async () => { setBusy(true); try { await leave(); } finally { setBusy(false); } })}><LogOut /></button>
+        <button className="icon-btn" title={muteMusic ? t("Ativar música local") : t("Silenciar música local")} aria-pressed={muteMusic} onClick={() => setMuteMusic(!muteMusic)}>{muteMusic ? <VolumeX /> : <Music2 />}</button>
+        <button className="icon-btn" title={hostless ? "Volume" : t("Dispositivos e volume")} aria-expanded={settings} onClick={() => setSettings(!settings)}><Settings /></button>
+        <button className="icon-btn" title={t("Tela cheia")} onClick={() => frame.current && run(() => fullscreen(frame.current!))}><Maximize /></button>
+        <button className="icon-btn danger-text" title={t("Sair da sessão")} disabled={busy} onClick={() => run(async () => { setBusy(true); try { await leave(); } finally { setBusy(false); } })}><LogOut /></button>
       </div>
     </div>
   </main>;

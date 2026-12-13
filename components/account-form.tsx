@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { account, message, refreshAccount } from "@/lib/client";
+import { useTranslation } from "@/components/language";
 
 export function AccountForm({ signup }: { signup: boolean }) {
+  const t = useTranslation();
   const params = useSearchParams();
   const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState("");
@@ -25,13 +27,13 @@ export function AccountForm({ signup }: { signup: boolean }) {
         else location.replace("/estudio");
       }).catch(reason => setError(message(reason))).finally(() => setBusy(false));
   }}>
-    <label>E-mail<input name="email" type="email" maxLength={254} autoComplete="username" required /></label>
-    <label>Senha<input name="password" type="password" autoComplete={creating ? "new-password" : "current-password"} minLength={8} maxLength={128} required /></label>
-    {!!notice && <p role="status">{notice}</p>}
-    {!!error && <p role="alert" className="error-text">{error}</p>}
-    <button className="btn primary" disabled={busy}>{busy ? "Aguarde…" : creating ? "Criar conta" : "Entrar"}</button>
+    <label>{t("E-mail")}<input name="email" type="email" maxLength={254} autoComplete="username" required /></label>
+    <label>{t("Senha")}<input name="password" type="password" autoComplete={creating ? "new-password" : "current-password"} minLength={8} maxLength={128} required /></label>
+    {!!notice && <p role="status">{t(notice)}</p>}
+    {!!error && <p role="alert" className="error-text">{t(error)}</p>}
+    <button className="btn primary" disabled={busy}>{busy ? t("Aguarde…") : creating ? t("Criar conta") : t("Entrar")}</button>
     {signup && <button type="button" className="btn" disabled={busy} onClick={() => { setCreating(!creating); setError(""); }}>
-      {creating ? "Já tenho conta" : "Criar uma conta gratuita"}
+      {creating ? t("Já tenho conta") : t("Criar uma conta gratuita")}
     </button>}
   </form>;
 }

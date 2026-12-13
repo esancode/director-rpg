@@ -7,6 +7,7 @@ import { importImage, message, type AssetSource } from "@/lib/client";
 import { activeCampaign, campaignList, id, type Campaign, type Studio } from "@/lib/model";
 import type { CampaignCommand, CampaignFields } from "@/lib/campaigns";
 import { Modal } from "./modal";
+import { useTranslation } from "@/components/language";
 
 type Dialog = { type: "manage" } | { type: "form"; campaign?: Campaign }
   | { type: "confirm"; command: CampaignCommand; name: string; ending: boolean };
@@ -15,6 +16,7 @@ export function CampaignPicker({ studio, assets, hosted, disabled, onChange, onS
   studio: Studio; assets: AssetSource; hosted: boolean; disabled: boolean;
   onChange: (command: CampaignCommand) => Promise<Studio>; onSelect: () => void;
 }) {
+  const t = useTranslation();
   const root = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -57,37 +59,37 @@ export function CampaignPicker({ studio, assets, hosted, disabled, onChange, onS
   return <div className="campaign-picker" ref={root} onKeyDown={event => {
     if (event.key === "Escape" && open) { setOpen(false); root.current?.querySelector("button")?.focus(); }
   }}>
-    <button type="button" className="campaign-button" aria-label={"Campanha " + current.campaign}
+    <button type="button" className="campaign-button" aria-label={t("Campanha ") + current.campaign}
       aria-expanded={open} aria-controls={open ? "campaign-list" : undefined} disabled={disabled || busy}
       onClick={() => { setQuery(""); setError(""); setOpen(!open); }}>
-      <span><span className="campaign-prefix">Campanha </span>{current.campaign}</span><ChevronDown size={15} />
+      <span><span className="campaign-prefix">{t("Campanha ")}</span>{current.campaign}</span><ChevronDown size={15} />
     </button>
     {open && <div className="campaign-dropdown panel" id="campaign-list">
-      {campaigns.length > 7 && <input type="search" aria-label="Pesquisar campanhas" placeholder="Pesquisar campanhas" value={query} onChange={event => setQuery(event.target.value)} />}
+      {campaigns.length > 7 && <input type="search" aria-label={t("Pesquisar campanhas")} placeholder={t("Pesquisar campanhas")} value={query} onChange={event => setQuery(event.target.value)} />}
       <div className="campaign-options">
         {filtered.map(item => <button className="btn campaign-option" key={item.id} disabled={busy}
           aria-current={item.id === current.id ? "true" : undefined} onClick={() => select(item)}>
           <CampaignIcon campaign={item} assets={assets} /><span>{item.campaign}</span>
           {item.id === current.id && <Check size={15} />}
         </button>)}
-        {!filtered.length && <small className="muted">Nenhuma campanha encontrada.</small>}
+        {!filtered.length && <small className="muted">{t("Nenhuma campanha encontrada.")}</small>}
       </div>
       <div className="campaign-dropdown-actions">
-        {error && <small className="error-text" role="alert">{error}</small>}
-        <button className="btn primary" onClick={() => show({ type: "form" })}><Plus /> Nova campanha</button>
-        <button className="btn" onClick={() => show({ type: "manage" })}><Settings /> Gerenciar campanhas</button>
+        {error && <small className="error-text" role="alert">{t(error)}</small>}
+        <button className="btn primary" onClick={() => show({ type: "form" })}><Plus />{t(" Nova campanha")}</button>
+        <button className="btn" onClick={() => show({ type: "manage" })}><Settings />{t(" Gerenciar campanhas")}</button>
       </div>
     </div>}
-    {dialog && <Modal title={dialog.type === "manage" ? "Gerenciar campanhas" : dialog.type === "form"
-      ? editing ? "Editar campanha" : "Nova campanha"
-      : dialog.command.action === "campaign-delete" ? "Excluir campanha" : "Trocar de campanha"} onClose={() => { if (!busy) show(); }}>
+    {dialog && <Modal title={dialog.type === "manage" ? t("Gerenciar campanhas") : dialog.type === "form"
+      ? editing ? t("Editar campanha") : t("Nova campanha")
+      : dialog.command.action === "campaign-delete" ? t("Excluir campanha") : t("Trocar de campanha")} onClose={() => { if (!busy) show(); }}>
       {dialog.type === "manage" && <div className="campaign-manage">
         {campaigns.map(item => <div className="campaign-manage-row" key={item.id}>
           <CampaignIcon campaign={item} assets={assets} /><div><strong>{item.campaign}</strong>{item.description && <small>{item.description}</small>}</div>
-          <button type="button" className="icon-btn" title="Editar campanha" disabled={busy} onClick={() => show({ type: "form", campaign: item })}><Pencil /></button>
-          <button type="button" className="icon-btn" title="Duplicar campanha" disabled={busy}
+          <button type="button" className="icon-btn" title={t("Editar campanha")} disabled={busy} onClick={() => show({ type: "form", campaign: item })}><Pencil /></button>
+          <button type="button" className="icon-btn" title={t("Duplicar campanha")} disabled={busy}
             onClick={() => void perform(() => ({ action: "campaign-copy", id: item.id, newId: id() }), { type: "manage" })}><Copy /></button>
-          <button type="button" className="icon-btn danger-text" title="Excluir campanha" disabled={busy || campaigns.length < 2}
+          <button type="button" className="icon-btn danger-text" title={t("Excluir campanha")} disabled={busy || campaigns.length < 2}
             onClick={() => show({ type: "confirm", name: item.campaign, ending: !!session && item.id === current.id,
               command: { action: "campaign-delete", id: item.id, confirmedSession: item.id === current.id ? session : null } })}><Trash2 /></button>
         </div>)}
@@ -101,14 +103,14 @@ export function CampaignPicker({ studio, assets, hosted, disabled, onChange, onS
           }, editing ? { type: "manage" } : undefined);
         }} />}
       {dialog.type === "confirm" && <div className="device-modal">
-        <p>{dialog.command.action === "campaign-delete" ? "Excluir" : "Mudar para"} <strong>{dialog.name}</strong>?</p>
-        {dialog.ending && <p>Ao confirmar, a sessão em andamento será encerrada e os convidados serão desconectados.</p>}
+        <p>{dialog.command.action === "campaign-delete" ? t("Excluir") : t("Mudar para")} <strong>{dialog.name}</strong>?</p>
+        {dialog.ending && <p>{t("Ao confirmar, a sessão em andamento será encerrada e os convidados serão desconectados.")}</p>}
         <button className="btn primary" disabled={busy} onClick={() => void perform(() => dialog.command)}>
-          {dialog.command.action === "campaign-delete" ? "Excluir campanha" : "Encerrar sessão e trocar"}
+          {dialog.command.action === "campaign-delete" ? t("Excluir campanha") : t("Encerrar sessão e trocar")}
         </button>
-        <button className="btn" disabled={busy} onClick={() => show()}>Cancelar</button>
+        <button className="btn" disabled={busy} onClick={() => show()}>{t("Cancelar")}</button>
       </div>}
-      {error && <small className="error-text" role="alert">{error}</small>}
+      {error && <small className="error-text" role="alert">{t(error)}</small>}
     </Modal>}
   </div>;
 }
@@ -122,6 +124,7 @@ function CampaignForm({ campaign, assets, ending, busy, onSubmit }: {
   campaign?: Campaign; assets: AssetSource; ending: boolean; busy: boolean;
   onSubmit: (values: CampaignFields, file?: File) => void;
 }) {
+  const t = useTranslation();
   const [file, setFile] = useState<File>();
   const [image, setImage] = useState(campaign?.emblem);
   const [confirmed, setConfirmed] = useState(false);
@@ -132,18 +135,18 @@ function CampaignForm({ campaign, assets, ending, busy, onSubmit }: {
     const name = String(data.get("name")).trim();
     if (name) onSubmit({ campaign: name, description: String(data.get("description")).trim() || undefined, emblem: image }, file);
   }}>
-    <label>Nome<input name="name" required maxLength={100} defaultValue={campaign?.campaign} autoFocus /></label>
-    <label>Descrição opcional<textarea name="description" rows={3} maxLength={600} defaultValue={campaign?.description} /></label>
+    <label>{t("Nome")}<input name="name" required maxLength={100} defaultValue={campaign?.campaign} autoFocus /></label>
+    <label>{t("Descrição opcional")}<textarea name="description" rows={3} maxLength={600} defaultValue={campaign?.description} /></label>
     <div className="campaign-form-image">
       {image && !file && <img src={assets(image)} alt="" />}
-      <label className="btn file-button"><Upload /> {file?.name ?? (image ? "Trocar imagem" : "Adicionar imagem opcional")}
+      <label className="btn file-button"><Upload /> {file?.name ?? (image ? t("Trocar imagem") : t("Adicionar imagem opcional"))}
         <input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={event => {
           setFile(event.target.files?.[0]); event.target.value = "";
         }} />
       </label>
-      {(image || file) && <button type="button" className="btn" disabled={busy} onClick={() => { setFile(undefined); setImage(undefined); }}>Remover</button>}
+      {(image || file) && <button type="button" className="btn" disabled={busy} onClick={() => { setFile(undefined); setImage(undefined); }}>{t("Remover")}</button>}
     </div>
-    {ending && <label className="check"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /> Encerrar a sessão atual ao criar</label>}
-    <button className="btn primary" disabled={busy || (ending && !confirmed)}>{busy ? "Salvando…" : campaign ? "Salvar campanha" : "Criar campanha"}</button>
+    {ending && <label className="check"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />{t(" Encerrar a sessão atual ao criar")}</label>}
+    <button className="btn primary" disabled={busy || (ending && !confirmed)}>{busy ? t("Salvando…") : campaign ? t("Salvar campanha") : t("Criar campanha")}</button>
   </form>;
 }

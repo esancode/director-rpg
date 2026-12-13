@@ -85,40 +85,42 @@ export function makeLayer(kind: Kind, rect: Rect, slot?: string): Layer {
   };
 }
 
-export function newStudio(): Studio {
-  const slots = ["Câmera 1", "Câmera 2", "Câmera 3", "Câmera 4"].map(name => ({ id: id(), name }));
-  const overlay: Overlay = { id: id(), name: "O Outro Lado — Principal", width: 1920, height: 1080, layers: [
-    { ...makeLayer("image", {x: 0, y: 0, w: 1, h: 1}), template: "ritual", name: "Fundo ritual", locked: true },
+const unchangedName = (text: string) => text;
+
+export function newStudio(t = unchangedName): Studio {
+  const slots = ["Câmera 1", "Câmera 2", "Câmera 3", "Câmera 4"].map(name => ({ id: id(), name: t(name) }));
+  const overlay: Overlay = { id: id(), name: t("O Outro Lado — Principal"), width: 1920, height: 1080, layers: [
+    { ...makeLayer("image", {x: 0, y: 0, w: 1, h: 1}), template: "ritual", name: t("Fundo ritual"), locked: true },
     ...slots.map((slot, i) => ({
       ...makeLayer("camera", {x: i % 2 ? .665 : .035, y: i > 1 ? .535 : .055, w: .30, h: .41}, slot.id),
       name: slot.name,
     })),
-    { ...makeLayer("text", {x: .35, y: .30, w: .30, h: .40}), name: "Título da campanha", text: "O OUTRO\nLADO", serif: true, size: 5.4, color: "#e8decf" },
+    { ...makeLayer("text", {x: .35, y: .30, w: .30, h: .40}), name: t("Título da campanha"), text: "O OUTRO\nLADO", serif: true, size: 5.4, color: "#e8decf" },
   ] };
-  return prepareStudio({ campaign: "O Outro Lado", overlays: [overlay], slots, active: overlay.id, session: null });
+  return prepareStudio({ campaign: "O Outro Lado", overlays: [overlay], slots, active: overlay.id, session: null }, t);
 }
 
 export const defaultCampaignId = "4a810a50-5a00-45ec-82a2-000000000000";
 const modelId = (number: number) => "4a810a50-5a00-45ec-82a2-" + String(number).padStart(12, "0");
 
 // Stable IDs make a legacy read safe to repeat until the next regular save.
-export function prepareStudio(studio: Studio): Studio {
+export function prepareStudio(studio: Studio, t = unchangedName): Studio {
   if (studio.modelSeeded) return studio;
   function layer(number: number, kind: Kind, rect: Rect): Layer {
     return { ...makeLayer(kind, rect), id: modelId(number) };
   }
   const background = layer(20, "image", { x: 0, y: 0, w: 1, h: 1 });
   const title = { ...layer(21, "text", { x: .10, y: .84, w: .8, h: .10 }),
-    name: "Título da campanha", text: "O OUTRO LADO", serif: true, size: 4, color: "#e8decf" };
-  const protagonist: Overlay = { id: modelId(1), name: "O Outro Lado — Protagonista", width: 1920, height: 1080, layers: [
-    { ...background, name: "Fundo ritual", template: "ritual", locked: true },
-    { ...layer(22, "camera", { x: .12, y: .075, w: .76, h: .72 }), name: "Câmera em destaque", slot: studio.slots[0]?.id, radius: 1, cameraFrame: true },
-    { ...layer(23, "image", { x: .74, y: .53, w: .22, h: .26 }), name: "Arte do personagem", visible: false },
+    name: t("Título da campanha"), text: "O OUTRO LADO", serif: true, size: 4, color: "#e8decf" };
+  const protagonist: Overlay = { id: modelId(1), name: t("O Outro Lado — Protagonista"), width: 1920, height: 1080, layers: [
+    { ...background, name: t("Fundo ritual"), template: "ritual", locked: true },
+    { ...layer(22, "camera", { x: .12, y: .075, w: .76, h: .72 }), name: t("Câmera em destaque"), slot: studio.slots[0]?.id, radius: 1, cameraFrame: true },
+    { ...layer(23, "image", { x: .74, y: .53, w: .22, h: .26 }), name: t("Arte do personagem"), visible: false },
     title,
   ] };
-  const investigation: Overlay = { id: modelId(2), name: "O Outro Lado — Investigação", width: 1920, height: 1080, layers: [
-    { ...background, id: modelId(30), name: "Fundo ritual", template: "ritual", locked: true },
-    { ...layer(32, "tabletop", { x: .032, y: .06, w: .73, h: .87 }), name: "Mapa da investigação",
+  const investigation: Overlay = { id: modelId(2), name: t("O Outro Lado — Investigação"), width: 1920, height: 1080, layers: [
+    { ...background, id: modelId(30), name: t("Fundo ritual"), template: "ritual", locked: true },
+    { ...layer(32, "tabletop", { x: .032, y: .06, w: .73, h: .87 }), name: t("Mapa da investigação"),
       tabletopMode: "capture", tabletopTemplate: "ritual", radius: 1 },
     ...studio.slots.slice(0, 4).map((slot, i) => ({
       ...layer(33 + i, "camera", { x: .786, y: .04 + i * .208, w: .18, h: .179 }),

@@ -25,6 +25,7 @@ import { LiveStage, safeLink, Stage, warmOverlay } from "./stage";
 import { CampaignPicker } from "./campaign-picker";
 import { SceneDesk } from "./scene-desk";
 import { Brand } from "@/components/brand";
+import { LanguagePicker, useTranslation } from "@/components/language";
 
 type Page = "direction" | "scenes" | "overlays" | "music" | "settings";
 type Command = { action: string; [key: string]: unknown };
@@ -52,6 +53,8 @@ function Clock({ start }: { start?: number }) {
 }
 
 export function Director({ hosted }: { hosted: boolean }) {
+  const t = useTranslation();
+  const initialTranslation = useRef(t);
   const router = useRouter();
   const { studio, setStudio } = useStudio();
   const localState = useRef<Studio | null>(null);
@@ -102,8 +105,8 @@ export function Director({ hosted }: { hosted: boolean }) {
       let value = localState.current;
       if (!value) {
         const raw = localStorage.getItem(storageKey);
-        try { value = raw ? prepareStudio(JSON.parse(raw) as Studio) : newStudio(); }
-        catch { value = newStudio(); }
+        try { value = raw ? prepareStudio(JSON.parse(raw) as Studio) : newStudio(initialTranslation.current); }
+        catch { value = newStudio(initialTranslation.current); }
         localStorage.setItem(storageKey, JSON.stringify(value));
         localState.current = value;
         await restoreAssets(value);
@@ -282,8 +285,8 @@ export function Director({ hosted }: { hosted: boolean }) {
     setImportError("");
     try {
       const result = await importImage(file, hosted, inspection);
-      const name = file.name.replace(/\.[^.]+$/, "").trim().slice(0, 100) || "Novo overlay";
-      const image = { ...makeLayer("image", { x: 0, y: 0, w: 1, h: 1 }), name: "Imagem do overlay", image: result.name, locked: true, fit: "contain" as const };
+      const name = file.name.replace(/\.[^.]+$/, "").trim().slice(0, 100) || t("Novo overlay");
+      const image = { ...makeLayer("image", { x: 0, y: 0, w: 1, h: 1 }), name: t("Imagem do overlay"), image: result.name, locked: true, fit: "contain" as const };
       const overlay: Overlay = {
         id: id(), name, width: result.width, height: result.height, layers: [image],
         mainImageId: image.id, imagePosition: position,
@@ -366,13 +369,13 @@ export function Director({ hosted }: { hosted: boolean }) {
     } finally { setCaptureBusy(false); }
   }
   async function newOverlay() {
-    const next: Overlay = { id: id(), name: "Novo overlay", width: 1920, height: 1080, layers: [] };
+    const next: Overlay = { id: id(), name: t("Novo overlay"), width: 1920, height: 1080, layers: [] };
     await save(next);
     setEditor(next);
   }
   async function duplicateOverlay(overlay: Overlay) {
     const layerIds = new Map(overlay.layers.map(layer => [layer.id, id()]));
-    await save({ ...overlay, id: id(), name: (overlay.name + " (cópia)").slice(0, 100),
+    await save({ ...overlay, id: id(), name: (overlay.name + t(" (cópia)")).slice(0, 100),
       mainImageId: overlay.mainImageId ? layerIds.get(overlay.mainImageId) : undefined,
       layers: overlay.layers.map(layer => ({ ...layer, id: layerIds.get(layer.id)! })),
     });
@@ -386,13 +389,13 @@ export function Director({ hosted }: { hosted: boolean }) {
     const track = scene && next.session && next.music?.tracks.find(item => item.id === overlay.sceneMusic && item.asset);
     if (attempt === overlayChoice.current && track) await music.play(track, next.music?.crossfade ?? 5);
   }
-  const toast = notice && <div className={"toast " + (notice.error ? "toast-error" : "")} role={notice.error ? "alert" : "status"}>{notice.text}<button className="icon-btn" title="Fechar aviso" onClick={() => setNotice(null)}><X /></button></div>;
+  const toast = notice && <div className={"toast " + (notice.error ? "toast-error" : "")} role={notice.error ? "alert" : "status"}>{t(notice.text)}<button className="icon-btn" title={t("Fechar aviso")} onClick={() => setNotice(null)}><X /></button></div>;
   if (!studio || !stage || accessClosed) return <main className="access-shell">
     <div className="access-card panel">
       <Brand showVersion />
-      {loading ? <p role="status">Carregando estúdio…</p> : accessClosed
-        ? <p>Abra o seu link privado do mestre para continuar.</p>
-        : <button className="btn" onClick={() => run(load)}>Tentar novamente</button>}
+      {loading ? <p role="status">{t("Carregando estúdio…")}</p> : accessClosed
+        ? <p>{t("Abra o seu link privado do mestre para continuar.")}</p>
+        : <button className="btn" onClick={() => run(load)}>{t("Tentar novamente")}</button>}
     </div>{toast}
   </main>;
 
@@ -415,7 +418,7 @@ export function Director({ hosted }: { hosted: boolean }) {
   const connected = approved.filter(r => getParticipant(room, r.id)).length;
   const aspect = overlay ? (overlay.width / overlay.height === 16 / 9 ? "16:9" : overlay.width + ":" + overlay.height) : "16:9";
   const frameStyle = { "--stage-ratio": overlay ? overlay.width / overlay.height : 16 / 9 } as React.CSSProperties;
-  const upload = <label className="btn primary file-button"><Upload /> {importing ? "Importando…" : "Importar overlay"}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={importing} onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; run(() => chooseOverlayFile(file)); }} /></label>;
+  const upload = <label className="btn primary file-button"><Upload /> {importing ? t("Importando…") : t("Importar overlay")}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={importing} onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; run(() => chooseOverlayFile(file)); }} /></label>;
   const scenes = <SceneDesk key={campaignId} overlays={studio.overlays} active={studio.active} assets={assets} tracks={library.tracks}
     onAir={!!session} transition={studio.transition ?? defaultTransition} onSelect={(item, full) => run(() => selectOverlay(item, full))}
     onOpenLibrary={() => navigate("overlays")} onNew={() => run(newOverlay)}
@@ -434,41 +437,41 @@ export function Director({ hosted }: { hosted: boolean }) {
       <Brand showVersion />
       <CampaignPicker studio={studio} assets={assets} hosted={hosted} disabled={!!editor || importing || captureBusy || busy}
         onChange={act} onSelect={() => { setCampaignName(null); navigate("direction"); }} />
-      <div className={"session-status " + (session ? "is-live" : "")}><span><CircleDot size={16} />{session ? (hosted ? "Ao vivo" : "Sessão local") : "Em espera"}</span><Clock start={session?.startedAt} /></div>
+      <div className={"session-status " + (session ? "is-live" : "")}><span><CircleDot size={16} />{session ? (hosted ? t("Ao vivo") : t("Sessão local")) : t("Em espera")}</span><Clock start={session?.startedAt} /></div>
       <div className="top-actions">
-        <button className="btn master-media" title="Mídia do mestre"
-          aria-label={"Mídia do mestre" + (local?.isCameraEnabled || local?.isMicrophoneEnabled ? ", transmitindo" : "")}
+        <button className="btn master-media" title={t("Mídia do mestre")}
+          aria-label={t("Mídia do mestre") + (local?.isCameraEnabled || local?.isMicrophoneEnabled ? t(", transmitindo") : "")}
           data-broadcasting={!!(local?.isCameraEnabled || local?.isMicrophoneEnabled)}
-          onClick={() => setDialog({ type: "devices" })}><Camera /><span>Mídia do mestre</span></button>
+          onClick={() => setDialog({ type: "devices" })}><Camera /><span>{t("Mídia do mestre")}</span></button>
         <CameraMirrorButton active={mirror.active} disabled={!liveSession || room?.state !== ConnectionState.Connected || mirror.pending} onClick={mirror.toggle} />
-        <button className="icon-btn optional-top" title="Configurações" disabled={!!editor} onClick={() => navigate("settings")}><Settings /></button>
-        <button className="icon-btn" title="Tela cheia" onClick={() => run(() => fullscreen(document.documentElement))}><Maximize /></button>
+        <button className="icon-btn optional-top" title={t("Configurações")} disabled={!!editor} onClick={() => navigate("settings")}><Settings /></button>
+        <button className="icon-btn" title={t("Tela cheia")} onClick={() => run(() => fullscreen(document.documentElement))}><Maximize /></button>
         <button className={"btn session-button " + (session ? "stop" : "primary")} disabled={busy} onClick={() => {
           if (session) setDialog({ type: "end" });
           else run(async () => { setBusy(true); try { await act({ action: "start" }); notify("Sessão iniciada"); } finally { setBusy(false); } });
-        }}><Radio />{session ? "Encerrar sessão" : "Iniciar sessão"}</button>
+        }}><Radio />{session ? t("Encerrar sessão") : t("Iniciar sessão")}</button>
       </div>
     </header>
     <aside className="sidebar">
-      <nav aria-label="Menu principal">{navigation.map(([key, label, Icon]) => <button key={key} disabled={!!editor} className={page === key ? "active" : ""} aria-current={page === key ? "page" : undefined} onClick={() => navigate(key)}><Icon /><span>{label}</span></button>)}</nav>
+      <nav aria-label={t("Menu principal")}>{navigation.map(([key, label, Icon]) => <button key={key} disabled={!!editor} className={page === key ? "active" : ""} aria-label={t(label)} aria-current={page === key ? "page" : undefined} onClick={() => navigate(key)}><Icon /><span>{t(label)}</span></button>)}</nav>
       <div className="sidebar-sigil" aria-hidden="true" />
-      <div className="sidebar-foot"><span/>{hosted ? "Estúdio online" : "Estúdio local"}<Link href="/guia" target="_blank" rel="noreferrer" title="Guia do mestre" aria-label="Abrir guia do mestre"><Link2 size={13} /></Link></div>
+      <div className="sidebar-foot"><span/>{hosted ? t("Estúdio online") : t("Estúdio local")}<Link href="/guia" target="_blank" rel="noreferrer" title={t("Guia do mestre")} aria-label={t("Abrir guia do mestre")}><Link2 size={13} /></Link></div>
     </aside>
     <main className={"desk" + (page === "direction" && !editor ? " direction-desk" : "")}>
       {editor ? <Editor key={editor.id} initial={editor} slots={studio.slots} stage={stage} assets={assets} images={images} room={room} hosted={hosted} localCapture={localCapture} onSave={save} onClose={() => setEditor(null)} onSlot={newSlot} onInvite={slot => run(() => invite(slot))} onCapture={capture} /> : <>
         {page === "direction" && <>
           <div className="direction-grid">
             <section className="panel preview-panel">
-              <div className="panel-head"><h2><Eye /> Preview da Transmissão</h2><div className="panel-actions"><button className="btn aspect" title="Editar proporção" disabled={!overlay} onClick={() => overlay && setEditor(overlay)}>{aspect}<ChevronDown size={13} /></button><button className="icon-btn" title="Tela cheia do preview" onClick={() => previewRef.current && run(() => fullscreen(previewRef.current!))}><Maximize /></button></div></div>
+              <div className="panel-head"><h2><Eye />{t(" Preview da Transmissão")}</h2><div className="panel-actions"><button className="btn aspect" title={t("Editar proporção")} disabled={!overlay} onClick={() => overlay && setEditor(overlay)}>{aspect}<ChevronDown size={13} /></button><button className="icon-btn" title={t("Tela cheia do preview")} onClick={() => previewRef.current && run(() => fullscreen(previewRef.current!))}><Maximize /></button></div></div>
               <div className="preview-frame" ref={previewRef} style={frameStyle}>
                 {overlay ? <LiveStage stage={stage} room={room} assets={assets} localCapture={localCapture} />
-                  : <div className="direction-empty"><ImageIcon size={28} /><strong>Sem composição nesta campanha</strong>
-                    <div><button className="btn" onClick={() => run(newOverlay)}><Plus /> Criar primeiro overlay</button>{upload}</div>
+                  : <div className="direction-empty"><ImageIcon size={28} /><strong>{t("Sem composição nesta campanha")}</strong>
+                    <div><button className="btn" onClick={() => run(newOverlay)}><Plus />{t(" Criar primeiro overlay")}</button>{upload}</div>
                   </div>}
               </div>
             </section>
             <section className="panel players-panel">
-              <div className="panel-head"><h2><UsersIcon /> Jogadores <span>({connected}/{players.length})</span></h2></div>
+              <div className="panel-head"><h2><UsersIcon />{t(" Jogadores ")}<span>({connected}/{players.length})</span></h2></div>
               <div className="players-list">
                 {players.map(slot => {
                   const application = approved.find(a => a.slot === slot.id);
@@ -477,53 +480,53 @@ export function Director({ hosted }: { hosted: boolean }) {
                   return <div key={slot.id} className={"player-row" + (person?.isSpeaking ? " player-speaking" : "")}>
                     <div className="player-icon">{person?.isCameraEnabled ? <Camera /> : <CameraOff />}</div>
                     <div className="player-text"><strong>{application?.name ?? slot.name}</strong><small><i className={isConnected ? "online" : ""} />{isConnected
-                      ? cameraSlots.has(slot.id) && person.isCameraEnabled ? "Conectado · Visível"
-                        : cameraSlots.has(slot.id) ? "Conectado · Câmera desligada" : "Conectado · Fora do overlay"
-                      : application ? "Desconectado" : session?.slots[slot.id] ? "Convite ativo" : "Disponível para convite"}</small></div>
+                      ? cameraSlots.has(slot.id) && person.isCameraEnabled ? t("Conectado · Visível")
+                        : cameraSlots.has(slot.id) ? t("Conectado · Câmera desligada") : t("Conectado · Fora do overlay")
+                      : application ? t("Desconectado") : session?.slots[slot.id] ? t("Convite ativo") : t("Disponível para convite")}</small></div>
                     <ParticipantSignal participant={person} />
-                    <button className="icon-btn player-more" title={"Controles de " + slot.name} aria-expanded={playerMenu === slot.id} onClick={() => setPlayerMenu(playerMenu === slot.id ? null : slot.id)}><MoreHorizontal /></button>
+                    <button className="icon-btn player-more" title={t("Controles de ") + slot.name} aria-expanded={playerMenu === slot.id} onClick={() => setPlayerMenu(playerMenu === slot.id ? null : slot.id)}><MoreHorizontal /></button>
                     {playerMenu === slot.id && <div className="player-menu">
-                        <button className="btn" disabled={!session || !hosted} onClick={() => { setPlayerMenu(null); run(() => invite(slot.id)); }}><Link2 /> Copiar convite</button>
-                        {session?.slots[slot.id] && <button className="btn" onClick={() => { setPlayerMenu(null); run(() => act({ action: "invite", slot: slot.id, enabled: false })); }}>Revogar convite</button>}
-                        {application && <><Volume label={"Volume de " + application.name} value={volumes[application.id] ?? 1} onChange={value => setVolumes({ ...volumes, [application.id]: value })} />
-                          <button className="btn" onClick={() => { setPlayerMenu(null); run(() => act({ action: "decision", id: application.id, approve: false })); }}>Remover jogador</button></>}
+                        <button className="btn" disabled={!session || !hosted} onClick={() => { setPlayerMenu(null); run(() => invite(slot.id)); }}><Link2 />{t(" Copiar convite")}</button>
+                        {session?.slots[slot.id] && <button className="btn" onClick={() => { setPlayerMenu(null); run(() => act({ action: "invite", slot: slot.id, enabled: false })); }}>{t("Revogar convite")}</button>}
+                        {application && <><Volume label={t("Volume de ") + application.name} value={volumes[application.id] ?? 1} onChange={value => setVolumes({ ...volumes, [application.id]: value })} />
+                          <button className="btn" onClick={() => { setPlayerMenu(null); run(() => act({ action: "decision", id: application.id, approve: false })); }}>{t("Remover jogador")}</button></>}
                     </div>}
                   </div>;
                 })}
-                {!players.length && <p className="muted empty-players">Adicione câmeras no editor para criar espaços de jogador.</p>}
+                {!players.length && <p className="muted empty-players">{t("Adicione câmeras no editor para criar espaços de jogador.")}</p>}
                 {pending.map(request => <div className="request-row" key={request.id}>
-                  <strong>{request.name}</strong><small>{studio.slots.find(s => s.id === request.slot)?.name} · Solicitação de entrada</small>
-                  <div><button className="btn primary" onClick={() => run(() => act({ action: "decision", id: request.id, approve: true }))}>Aprovar</button><button className="btn" onClick={() => run(() => act({ action: "decision", id: request.id, approve: false }))}>Recusar</button></div>
+                  <strong>{request.name}</strong><small>{studio.slots.find(s => s.id === request.slot)?.name}{t(" · Solicitação de entrada")}</small>
+                  <div><button className="btn primary" onClick={() => run(() => act({ action: "decision", id: request.id, approve: true }))}>{t("Aprovar")}</button><button className="btn" onClick={() => run(() => act({ action: "decision", id: request.id, approve: false }))}>{t("Recusar")}</button></div>
                 </div>)}
               </div>
-              <button className="btn invite-button" disabled={!session || !hosted || !players.some(s => !approved.some(a => a.slot === s.id))} onClick={() => setDialog({ type: "invite" })}><Plus /> Convidar Jogador <Link2 /></button>
+              <button className="btn invite-button" disabled={!session || !hosted || !players.some(s => !approved.some(a => a.slot === s.id))} onClick={() => setDialog({ type: "invite" })}><Plus />{t(" Convidar Jogador ")}<Link2 /></button>
             </section>
             <section className="panel overlay-panel">
-              <div className="panel-head"><h2><Aperture /> Overlay Atual</h2></div>
+              <div className="panel-head"><h2><Aperture />{t(" Overlay Atual")}</h2></div>
               <div className="overlay-content">
                 <div className="overlay-thumb"><Stage stage={{ ...stage, participants: {} }} assets={assets} preview /></div>
-                <p title={overlay?.name}>{overlay?.name ?? "Sem overlay ativo"}</p>
-                <button className="btn" onClick={() => navigate("overlays")}><ImageIcon /> Trocar Overlay</button>
-                <button className="btn" disabled={!overlay} onClick={() => overlay && setEditor(overlay)}><Crop /> Editar Posições</button>
-                {cameras.length === 1 && overlay && <label className="featured-camera">Câmera em destaque
+                <p title={overlay?.name}>{overlay?.name ?? t("Sem overlay ativo")}</p>
+                <button className="btn" onClick={() => navigate("overlays")}><ImageIcon />{t(" Trocar Overlay")}</button>
+                <button className="btn" disabled={!overlay} onClick={() => overlay && setEditor(overlay)}><Crop />{t(" Editar Posições")}</button>
+                {cameras.length === 1 && overlay && <label className="featured-camera">{t("Câmera em destaque")}
                   <select value={cameras[0].slot ?? ""} onChange={event => {
                     const slot = event.target.value || undefined;
                     run(() => save({ ...overlay, layers: overlay.layers.map(layer => layer.id === cameras[0].id ? { ...layer, slot } : layer) }));
                   }}>
-                    <option value="">Sem vínculo</option><option value="host">Mestre</option>
+                    <option value="">{t("Sem vínculo")}</option><option value="host">{t("Mestre")}</option>
                     {players.map(slot => <option key={slot.id} value={slot.id}>{approved.find(person => person.slot === slot.id)?.name ?? slot.name}</option>)}
                   </select>
                 </label>}
                 {captureLayer && <div className="capture-row">
-                  {safeLink(captureLayer.url) && <a className="icon-btn" title={"Abrir " + captureLayer.name} href={safeLink(captureLayer.url)} target="_blank" rel="noreferrer"><Link2 /></a>}
+                  {safeLink(captureLayer.url) && <a className="icon-btn" title={t("Abrir ") + captureLayer.name} href={safeLink(captureLayer.url)} target="_blank" rel="noreferrer"><Link2 /></a>}
                   <button className="btn" disabled={!session || captureBusy} onClick={() => run(() => capture(captureLayer))}>
-                    <Monitor /> {captureRunning ? "Parar captura" : "Compartilhar aba"}
+                    <Monitor /> {captureRunning ? t("Parar captura") : t("Compartilhar aba")}
                   </button>
                 </div>}
                 {tabletop.length > 0 && <div className="tabletop-control">
-                  <small className="muted">Tabletop · {tabletopStatus}</small>
+                  <small className="muted">Tabletop · {t(tabletopStatus)}</small>
                   <button className="btn" aria-pressed={tabletopHidden} disabled={!session || captureBusy} onClick={() => run(toggleTabletop)}>
-                    {tabletopHidden ? <Eye /> : <EyeOff />}{tabletopHidden ? "Exibir tabletop" : "Ocultar tabletop"}
+                    {tabletopHidden ? <Eye /> : <EyeOff />}{tabletopHidden ? t("Exibir tabletop") : t("Ocultar tabletop")}
                   </button>
                 </div>}
               </div>
@@ -533,27 +536,32 @@ export function Director({ hosted }: { hosted: boolean }) {
           {scenes}
         </>}
         {page === "overlays" && <section className="panel page-panel">
-          <div className="page-head"><div><h1>Biblioteca de overlays</h1><p>Composições da campanha {studio.campaign}.</p></div>
-            <div className="panel-actions"><button className="btn" onClick={() => run(newOverlay)}><Plus /> Novo overlay</button>{upload}</div>
+          <div className="page-head"><div><h1>{t("Biblioteca de overlays")}</h1><p>{t("Composições da campanha ")}{studio.campaign}.</p></div>
+            <div className="panel-actions"><button className="btn" onClick={() => run(newOverlay)}><Plus />{t(" Novo overlay")}</button>{upload}</div>
           </div>
           <div className="library-grid">{studio.overlays.map(o => <article key={o.id} className={"library-card " + (studio.active === o.id ? "current" : "")}>
             <div className="library-preview"><Stage stage={{ overlay: o, participants: {}, capture: null }} assets={assets} preview /></div>
-            <div className="library-name"><h2>{o.name}</h2>{studio.active === o.id && <small>Em uso</small>}</div>
+            <div className="library-name"><h2>{o.name}</h2>{studio.active === o.id && <small>{t("Em uso")}</small>}</div>
             <div className="library-actions">
-              <button className="btn" onClick={() => setEditor(o)}><Crop /> Editar</button>
-              <button className="btn" disabled={studio.active === o.id} onClick={() => run(() => selectOverlay(o))}>Usar</button>
-              <button className="btn" onClick={() => setDialog({ type: "rename", overlay: o })}>Renomear</button>
-              <button className="btn" onClick={() => run(() => duplicateOverlay(o))}>Duplicar</button>
-              <button className="btn danger-text" onClick={() => setDialog({ type: "delete", overlay: o })}>Excluir</button>
+              <button className="btn" onClick={() => setEditor(o)}><Crop />{t(" Editar")}</button>
+              <button className="btn" disabled={studio.active === o.id} onClick={() => run(() => selectOverlay(o))}>{t("Usar")}</button>
+              <button className="btn" onClick={() => setDialog({ type: "rename", overlay: o })}>{t("Renomear")}</button>
+              <button className="btn" onClick={() => run(() => duplicateOverlay(o))}>{t("Duplicar")}</button>
+              <button className="btn danger-text" onClick={() => setDialog({ type: "delete", overlay: o })}>{t("Excluir")}</button>
             </div>
           </article>)}</div>
-          {!studio.overlays.length && <p className="muted">Importe uma imagem PNG, JPG ou WebP para começar.</p>}
+          {!studio.overlays.length && <p className="muted">{t("Importe uma imagem PNG, JPG ou WebP para começar.")}</p>}
         </section>}
         {page === "music" && soundDesk}
         {page === "scenes" && scenes}
         {page === "settings" && <section className="panel page-panel settings-page">
-          <div className="page-head"><div><h1>Configurações</h1><p>Campanha, transmissão e acesso à sessão.</p></div></div>
+          <div className="page-head"><div><h1>{t("Configurações")}</h1><p>{t("Campanha, transmissão e acesso à sessão.")}</p></div></div>
           <div className="settings-grid">
+            <div className="setting-card">
+              <h2>{t("Idioma da interface")}</h2>
+              <p>{t("Escolha o idioma usado neste navegador.")}</p>
+              <LanguagePicker />
+            </div>
             <form className="setting-card" onSubmit={e => {
               e.preventDefault();
               run(async () => {
@@ -562,64 +570,64 @@ export function Director({ hosted }: { hosted: boolean }) {
                 await act({ action: "campaign", name });
                 setCampaignName(null); notify("Campanha atualizada");
               });
-            }}><h2>Campanha</h2><label>Nome da campanha<input value={campaignName ?? studio.campaign} maxLength={100} onChange={e => setCampaignName(e.target.value)} required /></label><button className="btn">Salvar nome</button></form>
-            <div className="setting-card"><h2>Espectadores</h2><p>Compartilhe a transmissão com um link de acesso.</p>
-              <button className="btn" disabled={!hosted || !session} onClick={() => run(() => invite("spectator"))}><Link2 /> Copiar link de espectador</button>
-              {session?.spectator && <button className="btn" onClick={() => run(async () => { await act({ action: "invite", slot: "spectator", enabled: false }); notify("Acesso de espectadores revogado"); })}>Revogar acesso</button>}
+            }}><h2>{t("Campanha")}</h2><label>{t("Nome da campanha")}<input value={campaignName ?? studio.campaign} maxLength={100} onChange={e => setCampaignName(e.target.value)} required /></label><button className="btn">{t("Salvar nome")}</button></form>
+            <div className="setting-card"><h2>{t("Espectadores")}</h2><p>{t("Compartilhe a transmissão com um link de acesso.")}</p>
+              <button className="btn" disabled={!hosted || !session} onClick={() => run(() => invite("spectator"))}><Link2 />{t(" Copiar link de espectador")}</button>
+              {session?.spectator && <button className="btn" onClick={() => run(async () => { await act({ action: "invite", slot: "spectator", enabled: false }); notify("Acesso de espectadores revogado"); })}>{t("Revogar acesso")}</button>}
             </div>
-            <div className="setting-card"><h2>Mídia do mestre</h2><p>{!hosted ? "Configure Supabase e LiveKit para transmitir online." : liveReady ? "O mestre pode usar câmera e microfone na sessão." : "As variáveis do LiveKit estão pendentes."}</p><button className="btn" onClick={() => setDialog({ type: "devices" })}><Settings /> Dispositivos e volume</button></div>
-            {hosted && <div className="setting-card"><h2>Acesso do mestre</h2><button className="btn" onClick={() => run(async () => {
+            <div className="setting-card"><h2>{t("Mídia do mestre")}</h2><p>{!hosted ? t("Configure Supabase e LiveKit para transmitir online.") : liveReady ? t("O mestre pode usar câmera e microfone na sessão.") : t("As variáveis do LiveKit estão pendentes.")}</p><button className="btn" onClick={() => setDialog({ type: "devices" })}><Settings />{t(" Dispositivos e volume")}</button></div>
+            {hosted && <div className="setting-card"><h2>{t("Acesso do mestre")}</h2><button className="btn" onClick={() => run(async () => {
               await api({ action: "closeMasterAccess" });
               setStudio(null);
               setAccessClosed(true);
               router.replace("/");
-            })}>Fechar acesso neste navegador</button></div>}
+            })}>{t("Fechar acesso neste navegador")}</button></div>}
           </div>
         </section>}
       </>}
     </main>
     <RoomAudio room={room} volumes={volumes} volume={volume} />
-    {media.error && <div className="media-error" role="alert">{media.error}<button className="btn" onClick={media.retry}>Reconectar</button></div>}
+    {media.error && <div className="media-error" role="alert">{t(media.error)}<button className="btn" onClick={media.retry}>{t("Reconectar")}</button></div>}
     {toast}
-    {dialog && <Modal title={dialog.type === "import" ? "Importar overlay" : dialog.type === "rename" ? "Renomear overlay" : dialog.type === "delete" ? "Excluir overlay" : dialog.type === "end" ? "Encerrar sessão" : dialog.type === "invite" ? "Convidar jogador" : "Mídia do mestre"}
+    {dialog && <Modal title={dialog.type === "import" ? t("Importar overlay") : dialog.type === "rename" ? t("Renomear overlay") : dialog.type === "delete" ? t("Excluir overlay") : dialog.type === "end" ? t("Encerrar sessão") : dialog.type === "invite" ? t("Convidar jogador") : t("Mídia do mestre")}
       onClose={() => { if (dialog.type === "import" && importing) return; setDialog(null); setMasterMediaError(""); }}>
       {dialog.type === "import" && <form onSubmit={e => { e.preventDefault(); if (!importing) void handleImport(dialog); }}>
         <p className="import-file-name" title={dialog.file.name}>{dialog.file.name}</p>
         <fieldset className="import-position" disabled={importing}>
-          <legend>Posição do overlay</legend>
+          <legend>{t("Posição do overlay")}</legend>
           {(["background", "frame"] as const).map(position => <label className={"import-option " + (dialog.position === position ? "selected" : "")} key={position}>
             <input type="radio" name="overlay-position" value={position} checked={dialog.position === position}
               onChange={() => setDialog({ ...dialog, position })} />
             <span className={"position-diagram " + position} aria-hidden="true"><i /><span><Camera size={15} /></span></span>
-            <strong>{position === "frame" ? "Usar como moldura" : "Usar como fundo"}</strong>
-            <small>{position === "frame" ? "Na frente das câmeras" : "Atrás das câmeras"}</small>
+            <strong>{position === "frame" ? t("Usar como moldura") : t("Usar como fundo")}</strong>
+            <small>{position === "frame" ? t("Na frente das câmeras") : t("Atrás das câmeras")}</small>
           </label>)}
         </fieldset>
-        {dialog.inspection.transparent && <small className="muted">A imagem tem transparência. Sugerimos usar como moldura.</small>}
-        {importError && <small className="error-text" role="alert">{importError}</small>}
-        <button type="submit" className="btn primary" disabled={importing}><Upload /> {importing ? "Importando…" : "Importar overlay"}</button>
+        {dialog.inspection.transparent && <small className="muted">{t("A imagem tem transparência. Sugerimos usar como moldura.")}</small>}
+        {importError && <small className="error-text" role="alert">{t(importError)}</small>}
+        <button type="submit" className="btn primary" disabled={importing}><Upload /> {importing ? t("Importando…") : t("Importar overlay")}</button>
       </form>}
       {dialog.type === "invite" && <div className="device-modal">
-        <p>Escolha o espaço de câmera para copiar seu convite.</p>
+        <p>{t("Escolha o espaço de câmera para copiar seu convite.")}</p>
         {players.filter(slot => !approved.some(person => person.slot === slot.id)).map(slot => <button key={slot.id} className="btn" onClick={() => run(async () => { await invite(slot.id); setDialog(null); })}><Link2 /> {slot.name}</button>)}
       </div>}
       {dialog.type === "rename" && <form onSubmit={e => {
         e.preventDefault();
         const name = String(new FormData(e.currentTarget).get("name")).trim();
         if (name) run(async () => { await save({ ...dialog.overlay, name }); setDialog(null); });
-      }}><label>Nome<input name="name" defaultValue={dialog.overlay.name} required maxLength={100} autoFocus /></label><button className="btn primary">Salvar nome</button></form>}
-      {dialog.type === "delete" && <><p>Excluir <strong>{dialog.overlay.name}</strong> da biblioteca?</p><button className="btn primary" onClick={() => run(async () => { await act({ action: "remove", id: dialog.overlay.id }); setDialog(null); notify("Overlay excluído"); })}>Excluir overlay</button></>}
-      {dialog.type === "end" && <><p>Os convites expiram e os participantes são desconectados ao encerrar.</p><button className="btn primary" onClick={() => run(async () => { await act({ action: "end" }); setDialog(null); notify("Sessão encerrada"); })}>Encerrar sessão</button></>}
+      }}><label>{t("Nome")}<input name="name" defaultValue={dialog.overlay.name} required maxLength={100} autoFocus /></label><button className="btn primary">{t("Salvar nome")}</button></form>}
+      {dialog.type === "delete" && <><p>{t("Excluir ")}<strong>{dialog.overlay.name}</strong>{t(" da biblioteca?")}</p><button className="btn primary" onClick={() => run(async () => { await act({ action: "remove", id: dialog.overlay.id }); setDialog(null); notify("Overlay excluído"); })}>{t("Excluir overlay")}</button></>}
+      {dialog.type === "end" && <><p>{t("Os convites expiram e os participantes são desconectados ao encerrar.")}</p><button className="btn primary" onClick={() => run(async () => { await act({ action: "end" }); setDialog(null); notify("Sessão encerrada"); })}>{t("Encerrar sessão")}</button></>}
       {dialog.type === "devices" && <div className="device-modal">
-        <p>{room?.state === ConnectionState.Connected ? "Sala conectada" : hosted ? "Inicie uma sessão para conectar seus dispositivos." : "Estúdio local. A transmissão online exige LiveKit."}</p>
+        <p>{room?.state === ConnectionState.Connected ? t("Sala conectada") : hosted ? t("Inicie uma sessão para conectar seus dispositivos.") : t("Estúdio local. A transmissão online exige LiveKit.")}</p>
         <div className="device-toggles">
-          <button className="btn" disabled={!local || room?.state !== ConnectionState.Connected} aria-pressed={!!local?.isMicrophoneEnabled} onClick={() => void toggleMasterMedia("microphone")}>{local?.isMicrophoneEnabled ? <Mic /> : <MicOff />} {local?.isMicrophoneEnabled ? "Desligar microfone" : "Ligar microfone"}</button>
-          <button className="btn" disabled={!local || room?.state !== ConnectionState.Connected} aria-pressed={!!local?.isCameraEnabled} onClick={() => void toggleMasterMedia("camera")}>{local?.isCameraEnabled ? <Camera /> : <CameraOff />} {local?.isCameraEnabled ? "Desligar câmera" : "Ligar câmera"}</button>
+          <button className="btn" disabled={!local || room?.state !== ConnectionState.Connected} aria-pressed={!!local?.isMicrophoneEnabled} onClick={() => void toggleMasterMedia("microphone")}>{local?.isMicrophoneEnabled ? <Mic /> : <MicOff />} {local?.isMicrophoneEnabled ? t("Desligar microfone") : t("Ligar microfone")}</button>
+          <button className="btn" disabled={!local || room?.state !== ConnectionState.Connected} aria-pressed={!!local?.isCameraEnabled} onClick={() => void toggleMasterMedia("camera")}>{local?.isCameraEnabled ? <Camera /> : <CameraOff />} {local?.isCameraEnabled ? t("Desligar câmera") : t("Ligar câmera")}</button>
         </div>
         <DevicesPanel room={room} onError={setMasterMediaError} onSwitch={() => setMasterMediaError("")} />
-        {masterMediaError && <small className="error-text" role="alert">{masterMediaError}</small>}
-        <Volume value={volume} onChange={setVolume} label="Volume geral recebido" />
-        {hosted && <small className="muted">Para exibir seu vídeo no overlay, abra Editar Posições e clique em Câmera do mestre.</small>}
+        {masterMediaError && <small className="error-text" role="alert">{t(masterMediaError)}</small>}
+        <Volume value={volume} onChange={setVolume} label={t("Volume geral recebido")} />
+        {hosted && <small className="muted">{t("Para exibir seu vídeo no overlay, abra Editar Posições e clique em Câmera do mestre.")}</small>}
       </div>}
     </Modal>}
   </div>;

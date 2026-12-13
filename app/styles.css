@@ -437,6 +437,7 @@ label:not(.btn, .volume) { display: grid; gap: 6px; color: var(--muted); }
 .public-nav, .public-nav nav, .public-footer, .public-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
 .public-nav { justify-content: space-between; padding: 15px 0; }
 .public-nav nav, .public-footer { color: var(--muted); }
+.public-nav .language-picker { display: flex; align-items: center; gap: 7px; }
 .public-nav a:hover, .public-footer a:hover, .public-document a:hover { color: #ffa9b4; }
 .public-intro { display: grid; grid-template-columns: minmax(240px, .7fr) minmax(0, 1.3fr); align-items: center; padding-block: clamp(24px, 6vw, 84px); gap: clamp(22px, 3vw, 50px); }
 .public-copy { display: grid; gap: 20px; }

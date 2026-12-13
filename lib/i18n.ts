@@ -1,12 +1,18 @@
-export const version = "0.1.0";
+import { english } from "./messages.ts";
 
-// Keep a complete single locale published until another locale is reviewed.
-export const ptBR = {
-  language: "pt-BR",
-  publicHome: {
-    tagline: "Você conta a história. O Director cuida da experiência.",
-    intro: "Reúna câmeras, trilhas sonoras, overlays e mapas para dirigir suas sessões de RPG de mesa em um só lugar.",
-    start: "Começar a mestrar",
-    source: "Ver código-fonte",
-  },
-} as const;
+export const version = "0.1.0";
+export const languageCookie = "director_language";
+export const languages = [["en", "English"], ["pt-BR", "Português"]] as const;
+export type Language = typeof languages[number][0];
+
+export function parseLanguage(value?: string): Language {
+  return value === "pt-BR" ? "pt-BR" : "en";
+}
+
+export function translation(language: Language) {
+  return (text: string, values?: Record<string, string | number>) => {
+    const key = text.trim();
+    const template = language === "en" && Object.hasOwn(english, key) ? text.replace(key, () => english[key]) : text;
+    return values ? template.replace(/\{(\w+)\}/g, (key, name) => Object.hasOwn(values, name) ? String(values[name]) : key) : template;
+  };
+}

@@ -7,6 +7,7 @@ import type { Room } from "livekit-client";
 import { importImage, message, readAlphaMask, type AlphaMask, type AssetSource } from "@/lib/client";
 import { appendOverlayLayer, constrain, fittedImagePoint, id, kindNames, mainImageOf, makeLayer, moveLayer, overlayImagePosition, positionOverlayImage, snap, type Kind, type Layer, type Overlay, type PublicStage, type Rect, type Slot } from "@/lib/model";
 import { layerPosition, safeLink, Stage } from "./stage";
+import { useTranslation } from "@/components/language";
 
 export const layerIcons = { camera: Camera, tabletop: Monitor, image: ImageIcon, text: Type };
 const handles = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
@@ -20,6 +21,7 @@ export function Editor({ initial, stage, slots, room, assets, images, hosted, on
   onSave: (overlay: Overlay) => Promise<void>; onClose: () => void; onSlot: (name: string) => Promise<Slot>;
   onInvite: (slot: string) => void; onCapture: (layer: Layer) => Promise<void>; localCapture: MediaStream | null;
 }) {
+  const t = useTranslation();
   const [overlay, setOverlay] = useState(initial);
   const current = useRef(initial);
   const saved = useRef(initial);
@@ -251,14 +253,16 @@ export function Editor({ initial, stage, slots, room, assets, images, hosted, on
     if (Math.hypot((position.x - active.x) * position.w, (position.y - active.y) * position.h) < 3) return;
     if (active.kind) {
       const added = makeLayer(active.kind, next.rect);
+      added.name = t(added.name);
+      if (added.text) added.text = t(added.text);
       setTool("select");
       const append = (item: Layer) => {
         commit(appendOverlayLayer(current.current, item));
         setSelected(item.id);
       };
       if (active.kind === "camera") {
-        const number = slots.reduce((next, slot) => Math.max(next, +(slot.name.match(/^Câmera (\d+)$/)?.[1] ?? 0) + 1), 1);
-        const name = "Câmera " + number;
+        const number = slots.reduce((next, slot) => Math.max(next, +(slot.name.match(/^(?:Câmera|Camera) (\d+)$/)?.[1] ?? 0) + 1), 1);
+        const name = t("Câmera ") + number;
         setAssetBusy(true);
         asyncError(async () => {
           try {
@@ -304,7 +308,7 @@ export function Editor({ initial, stage, slots, room, assets, images, hosted, on
     const [x, y] = positions.find(([x, y]) => !occupied.some(item =>
       x < item.x + item.w && x + w > item.x && y < item.y + item.h && y + h > item.y
     )) ?? positions[0];
-    const camera = { ...makeLayer("camera", { x, y, w, h }, "host"), name: "Câmera do mestre" };
+    const camera = { ...makeLayer("camera", { x, y, w, h }, "host"), name: t("Câmera do mestre") };
     commit(appendOverlayLayer(composition, camera));
     setSelected(camera.id);
   }
@@ -348,52 +352,52 @@ export function Editor({ initial, stage, slots, room, assets, images, hosted, on
     ? { ...item, visible: item.visible && !hideMainImage, opacity: item.opacity * mainImageOpacity }
     : item) };
   const selectedForCanvas = layers.find(l => l.id === selected);
-  const activeTool = tool === "select" ? "Selecionar" : "Desenhe a região de " + kindNames[tool].toLowerCase();
+  const activeTool = tool === "select" ? t("Selecionar") : t("Desenhe a região de ") + t(kindNames[tool]).toLowerCase();
 
   return <section className="editor panel" onClick={() => menu && setMenu(null)}>
     <div className="editor-head">
       <button className="btn" disabled={closing || assetBusy} onClick={() => asyncError(async () => {
         setClosing(true);
         try { await save(current.current); onClose(); } finally { setClosing(false); }
-      })}><ArrowLeft /> Voltar</button>
-      <div><h2>Editor de overlay</h2><span className="muted">{overlay.name}</span></div>
-      <span className="save-state" aria-live="polite">{status === "Salvo" && <Check size={14} />}{status}</span>
-      <button className="btn" aria-pressed={preview} onClick={() => { setPreview(!preview); setMenu(null); }}><Eye /> {preview ? "Voltar à edição" : "Preview"}</button>
-      <button className="btn primary" onClick={() => asyncError(() => save(current.current))}><Save /> Salvar</button>
+      })}><ArrowLeft />{t(" Voltar")}</button>
+      <div><h2>{t("Editor de overlay")}</h2><span className="muted">{overlay.name}</span></div>
+      <span className="save-state" aria-live="polite">{status === "Salvo" && <Check size={14} />}{t(status)}</span>
+      <button className="btn" aria-pressed={preview} onClick={() => { setPreview(!preview); setMenu(null); }}><Eye /> {preview ? t("Voltar à edição") : "Preview"}</button>
+      <button className="btn primary" onClick={() => asyncError(() => save(current.current))}><Save />{t(" Salvar")}</button>
     </div>
-    <div className="editor-toolbar" aria-label="Ferramentas do editor">
-      <button className={"tool " + (tool === "select" ? "chosen" : "")} title="Selecionar (V)" aria-pressed={tool === "select"} onClick={() => setTool("select")}><MousePointer2 /></button>
+    <div className="editor-toolbar" aria-label={t("Ferramentas do editor")}>
+      <button className={"tool " + (tool === "select" ? "chosen" : "")} title={t("Selecionar (V)")} aria-pressed={tool === "select"} onClick={() => setTool("select")}><MousePointer2 /></button>
       {(Object.keys(layerIcons) as Kind[]).map(kind => {
         const Icon = layerIcons[kind];
-        return <button key={kind} className={"tool " + (tool === kind ? "chosen" : "")} disabled={preview || assetBusy} aria-pressed={tool === kind} onClick={() => setTool(kind)}><Icon />{kindNames[kind]}</button>;
+        return <button key={kind} className={"tool " + (tool === kind ? "chosen" : "")} disabled={preview || assetBusy} aria-pressed={tool === kind} onClick={() => setTool(kind)}><Icon />{t(kindNames[kind])}</button>;
       })}
-      <button type="button" className="tool" disabled={preview || assetBusy} onClick={addMasterCamera}><Video /> Câmera do mestre</button>
+      <button type="button" className="tool" disabled={preview || assetBusy} onClick={addMasterCamera}><Video />{t(" Câmera do mestre")}</button>
       <span className="toolbar-divider" />
-      <button className="tool" title="Excluir elemento (Delete)" disabled={!layer || layer.locked} onClick={remove}><Trash2 /></button>
-      <button className="tool" title="Desfazer (Ctrl+Z)" disabled={!past.current.length} onClick={() => history(true)}><Undo2 /></button>
-      <button className="tool" title="Refazer (Ctrl+Shift+Z)" disabled={!future.current.length} onClick={() => history(false)}><Redo2 /></button>
+      <button className="tool" title={t("Excluir elemento (Delete)")} disabled={!layer || layer.locked} onClick={remove}><Trash2 /></button>
+      <button className="tool" title={t("Desfazer (Ctrl+Z)")} disabled={!past.current.length} onClick={() => history(true)}><Undo2 /></button>
+      <button className="tool" title={t("Refazer (Ctrl+Shift+Z)")} disabled={!future.current.length} onClick={() => history(false)}><Redo2 /></button>
       <span className="toolbar-spacer" />
-      <button className={"tool " + (snapOn ? "chosen" : "")} aria-pressed={snapOn} onClick={() => setSnap(!snapOn)} title="Encaixe magnético"><Magnet /></button>
-      <select aria-label="Zoom do canvas" value={zoom} onChange={e => setZoom(+e.target.value)}>
-        <option value={0}>Ajustar</option>{[50, 75, 100, 125, 150, 200].map(n => <option key={n} value={n}>{n}%</option>)}
+      <button className={"tool " + (snapOn ? "chosen" : "")} aria-pressed={snapOn} onClick={() => setSnap(!snapOn)} title={t("Encaixe magnético")}><Magnet /></button>
+      <select aria-label={t("Zoom do canvas")} value={zoom} onChange={e => setZoom(+e.target.value)}>
+        <option value={0}>{t("Ajustar")}</option>{[50, 75, 100, 125, 150, 200].map(n => <option key={n} value={n}>{n}%</option>)}
       </select>
-      <button className="tool" title="Ajustar à área disponível" onClick={() => setZoom(0)}><Maximize /></button>
+      <button className="tool" title={t("Ajustar à área disponível")} onClick={() => setZoom(0)}><Maximize /></button>
     </div>
-    {!preview && mainImage && <div className="editor-frame-tools" aria-label="Moldura durante a edição">
-      <button className="tool" aria-pressed={mainImage.locked} title={mainImage.locked ? "Desbloquear moldura" : "Bloquear moldura"}
+    {!preview && mainImage && <div className="editor-frame-tools" aria-label={t("Moldura durante a edição")}>
+      <button className="tool" aria-pressed={mainImage.locked} title={mainImage.locked ? t("Desbloquear moldura") : t("Bloquear moldura")}
         onClick={() => commit({ ...overlay, layers: overlay.layers.map(item => item.id === mainImage.id ? { ...item, locked: !item.locked } : item) })}>
-        {mainImage.locked ? <Lock /> : <Unlock />} {mainImage.locked ? "Moldura bloqueada" : "Bloquear moldura"}
+        {mainImage.locked ? <Lock /> : <Unlock />} {mainImage.locked ? t("Moldura bloqueada") : t("Bloquear moldura")}
       </button>
       <button className="tool" aria-pressed={hideMainImage} onClick={() => setHideMainImage(!hideMainImage)}>
-        {hideMainImage ? <EyeOff /> : <Eye />} {hideMainImage ? "Mostrar na edição" : "Ocultar na edição"}
+        {hideMainImage ? <EyeOff /> : <Eye />} {hideMainImage ? t("Mostrar na edição") : t("Ocultar na edição")}
       </button>
-      <label>Opacidade na edição <input type="range" min={0} max={1} step={.01} value={mainImageOpacity} disabled={hideMainImage}
+      <label>{t("Opacidade na edição ")}<input type="range" min={0} max={1} step={.01} value={mainImageOpacity} disabled={hideMainImage}
         onChange={event => setMainImageOpacity(+event.target.value)} /><output>{Math.round(mainImageOpacity * 100)}%</output></label>
     </div>}
-    {error && <p role="alert" className="inline-error">{error}<button className="icon-btn" title="Fechar aviso" onClick={() => setError("")}><X /></button></p>}
+    {error && <p role="alert" className="inline-error">{t(error)}<button className="icon-btn" title={t("Fechar aviso")} onClick={() => setError("")}><X /></button></p>}
     <div className="editor-body">
       <aside className="layer-panel">
-        <h3>Camadas <small>{overlay.layers.length}</small></h3>
+        <h3>{t("Camadas ")}<small>{overlay.layers.length}</small></h3>
         <div className="layer-list">
           {[...overlay.layers].reverse().map(l => {
             const Icon = layerIcons[l.kind];
@@ -402,19 +406,19 @@ export function Editor({ initial, stage, slots, room, assets, images, hosted, on
               onDragEnd={() => setDragged("")} onDragOver={e => { if (dragged && dragged !== l.id) e.preventDefault(); }}
               onDrop={e => { e.preventDefault(); reorder(dragged, l.id); setDragged(""); }}>
               <GripVertical size={13} className="grip" />
-              <button className="layer-pick" onClick={() => { setSelected(l.id); setTool("select"); }}><Icon size={15} /><span>{l.name || kindNames[l.kind]}</span></button>
-              <button className="mini-icon" title={l.visible ? "Ocultar camada" : "Mostrar camada"} onClick={() => commit({ ...overlay, layers: overlay.layers.map(item => item.id === l.id ? { ...item, visible: !item.visible } : item) })}>{l.visible ? <Eye /> : <EyeOff />}</button>
-              <button className="mini-icon" title={l.locked ? "Desbloquear camada" : "Bloquear camada"} onClick={() => commit({ ...overlay, layers: overlay.layers.map(item => item.id === l.id ? { ...item, locked: !item.locked } : item) })}>{l.locked ? <Lock /> : <Unlock />}</button>
+              <button className="layer-pick" onClick={() => { setSelected(l.id); setTool("select"); }}><Icon size={15} /><span>{l.name || t(kindNames[l.kind])}</span></button>
+              <button className="mini-icon" title={l.visible ? t("Ocultar camada") : t("Mostrar camada")} onClick={() => commit({ ...overlay, layers: overlay.layers.map(item => item.id === l.id ? { ...item, visible: !item.visible } : item) })}>{l.visible ? <Eye /> : <EyeOff />}</button>
+              <button className="mini-icon" title={l.locked ? t("Desbloquear camada") : t("Bloquear camada")} onClick={() => commit({ ...overlay, layers: overlay.layers.map(item => item.id === l.id ? { ...item, locked: !item.locked } : item) })}>{l.locked ? <Lock /> : <Unlock />}</button>
             </div>;
           })}
         </div>
         <div className="layer-actions">
-          <button className="tool" title="Trazer para frente" disabled={!layer} onClick={() => moveToEdge(true)}><ArrowUpToLine /></button>
-          <button className="tool" title="Subir camada" disabled={!layer} onClick={() => shift(1)}><ArrowUp /></button>
-          <button className="tool" title="Descer camada" disabled={!layer} onClick={() => shift(-1)}><ArrowDown /></button>
-          <button className="tool" title="Enviar para trás" disabled={!layer} onClick={() => moveToEdge(false)}><ArrowDownToLine /></button>
-          <button className="tool" title="Renomear camada" disabled={!layer} onClick={renameLayer}><Pencil /></button>
-          <button className="tool" title="Duplicar camada (Ctrl+D)" disabled={!layer} onClick={duplicate}><Copy /></button>
+          <button className="tool" title={t("Trazer para frente")} disabled={!layer} onClick={() => moveToEdge(true)}><ArrowUpToLine /></button>
+          <button className="tool" title={t("Subir camada")} disabled={!layer} onClick={() => shift(1)}><ArrowUp /></button>
+          <button className="tool" title={t("Descer camada")} disabled={!layer} onClick={() => shift(-1)}><ArrowDown /></button>
+          <button className="tool" title={t("Enviar para trás")} disabled={!layer} onClick={() => moveToEdge(false)}><ArrowDownToLine /></button>
+          <button className="tool" title={t("Renomear camada")} disabled={!layer} onClick={renameLayer}><Pencil /></button>
+          <button className="tool" title={t("Duplicar camada (Ctrl+D)")} disabled={!layer} onClick={duplicate}><Copy /></button>
         </div>
       </aside>
       <div className="editor-middle">
@@ -445,32 +449,32 @@ export function Editor({ initial, stage, slots, room, assets, images, hosted, on
             </div>
           </div>
         </div>
-        <div className="editor-foot"><span>{preview ? "Preview da transmissão" : activeTool}</span><span>{overlay.width} × {overlay.height} · {Math.round(width / Math.min(bounds.w, bounds.h * ratio) * 100)}%</span></div>
+        <div className="editor-foot"><span>{preview ? t("Preview da transmissão") : activeTool}</span><span>{overlay.width} × {overlay.height} · {Math.round(width / Math.min(bounds.w, bounds.h * ratio) * 100)}%</span></div>
       </div>
       <aside className="properties">
-        <h3>{layer ? kindNames[layer.kind] : "Composição"}</h3>
+        <h3>{layer ? t(kindNames[layer.kind]) : t("Composição")}</h3>
         {!layer ? <>
-          <label>Proporção<select aria-label="Proporção da composição" value={ratio === 16 / 9 ? "16:9" : ratio === 4 / 3 ? "4:3" : ratio === 1 ? "1:1" : ratio === 9 / 16 ? "9:16" : "custom"}
+          <label>{t("Proporção")}<select aria-label={t("Proporção da composição")} value={ratio === 16 / 9 ? "16:9" : ratio === 4 / 3 ? "4:3" : ratio === 1 ? "1:1" : ratio === 9 / 16 ? "9:16" : "custom"}
             onChange={e => { const [w, h] = e.target.value.split(":").map(Number); if (h) commit({ ...overlay, width: w * 120, height: h * 120 }); }}>
-            {["16:9", "4:3", "1:1", "9:16"].map(a => <option key={a}>{a}</option>)}<option value="custom">Personalizada</option>
+            {["16:9", "4:3", "1:1", "9:16"].map(a => <option key={a}>{a}</option>)}<option value="custom">{t("Personalizada")}</option>
           </select></label>
           <div className="paired-fields">{(["width", "height"] as const).map(field =>
-            <label key={field}>{fieldLabels[field]}<input key={overlay[field]} type="number" min={1} max={30000} defaultValue={overlay[field]} onBlur={e => {
+            <label key={field}>{t(fieldLabels[field])}<input key={overlay[field]} type="number" min={1} max={30000} defaultValue={overlay[field]} onBlur={e => {
               const n = +e.target.value;
               if (Number.isInteger(n) && n >= 1 && n <= 30000 && n !== overlay[field]) commit({ ...overlay, [field]: n });
               else e.target.value = String(overlay[field]);
             }} /></label>)}</div>
         </> : <>
-          <label>Nome<input ref={nameInput} value={layer.name} maxLength={100} onChange={e => patch({ name: e.target.value })} /></label>
+          <label>{t("Nome")}<input ref={nameInput} value={layer.name} maxLength={100} onChange={e => patch({ name: e.target.value })} /></label>
           {layer.kind === "image" && (layer.id === mainImage?.id ? <fieldset className="position-controls">
-            <legend>Posição do overlay</legend>
-            <button type="button" className="btn" aria-pressed={imagePosition === "background"} onClick={() => commit(positionOverlayImage(overlay, "background", layer.id))}>Atrás das câmeras</button>
-            <button type="button" className="btn" aria-pressed={imagePosition === "frame"} onClick={() => commit(positionOverlayImage(overlay, "frame", layer.id))}>Na frente das câmeras</button>
-          </fieldset> : <button type="button" className="btn" onClick={() => commit({ ...overlay, mainImageId: layer.id, imagePosition: undefined })}>Definir como imagem principal</button>)}
-          <label>Opacidade <output>{Math.round(layer.opacity * 100)}%</output><input type="range" value={layer.opacity} min={0} max={1} step={.01} onChange={e => patch({ opacity: +e.target.value })} /></label>
+            <legend>{t("Posição do overlay")}</legend>
+            <button type="button" className="btn" aria-pressed={imagePosition === "background"} onClick={() => commit(positionOverlayImage(overlay, "background", layer.id))}>{t("Atrás das câmeras")}</button>
+            <button type="button" className="btn" aria-pressed={imagePosition === "frame"} onClick={() => commit(positionOverlayImage(overlay, "frame", layer.id))}>{t("Na frente das câmeras")}</button>
+          </fieldset> : <button type="button" className="btn" onClick={() => commit({ ...overlay, mainImageId: layer.id, imagePosition: undefined })}>{t("Definir como imagem principal")}</button>)}
+          <label>{t("Opacidade ")}<output>{Math.round(layer.opacity * 100)}%</output><input type="range" value={layer.opacity} min={0} max={1} step={.01} onChange={e => patch({ opacity: +e.target.value })} /></label>
           {layer.kind === "camera" && <>
-            <label>Participante<select value={layer.slot ?? ""} onChange={e => patch({ slot: e.target.value })}>
-              <option value="">Selecionar espaço</option><option value="host">Mestre</option>{slots.map(s => <option value={s.id} key={s.id}>{s.name}</option>)}
+            <label>{t("Participante")}<select value={layer.slot ?? ""} onChange={e => patch({ slot: e.target.value })}>
+              <option value="">{t("Selecionar espaço")}</option><option value="host">{t("Mestre")}</option>{slots.map(s => <option value={s.id} key={s.id}>{s.name}</option>)}
             </select></label>
             <form className="slot-form" onSubmit={e => {
               e.preventDefault();
@@ -480,76 +484,77 @@ export function Editor({ initial, stage, slots, room, assets, images, hosted, on
                 commit({ ...current.current, layers: current.current.layers.map(l => l.id === target ? { ...l, slot: slot.id } : l) });
                 setSlotName("");
               });
-            }}><input aria-label="Nome do novo espaço" value={slotName} onChange={e => setSlotName(e.target.value)} maxLength={100} placeholder="Novo espaço" /><button className="btn" disabled={!slotName.trim()}>Criar</button></form>
-            {layer.slot && layer.slot !== "host" && <button className="btn" onClick={() => onInvite(layer.slot!)}><Link2 /> Copiar convite</button>}
-            <label className="check"><input type="checkbox" checked={layer.mirror ?? false} onChange={e => patch({ mirror: e.target.checked })} />Espelhar vídeo</label>
-            <label className="check"><input type="checkbox" checked={layer.cameraFrame ?? false} onChange={e => patch({ cameraFrame: e.target.checked })} />Moldura da câmera</label>
-            <label>Arredondamento<input type="range" value={layer.radius ?? 0} min={0} max={50} onChange={e => patch({ radius: +e.target.value })} /></label>
-            <label>Zoom da câmera <output>{Math.round((layer.cameraZoom ?? 1) * 100)}%</output><input type="range" min={1} max={3} step={.01} value={layer.cameraZoom ?? 1} onChange={e => patch({ cameraZoom: +e.target.value })} /></label>
-            <label>Posição horizontal<input type="range" value={layer.focusX ?? .5} min={0} max={1} step={.01} onChange={e => patch({ focusX: +e.target.value })} /></label>
-            <label>Posição vertical<input type="range" value={layer.focusY ?? .5} min={0} max={1} step={.01} onChange={e => patch({ focusY: +e.target.value })} /></label>
-            <label className="btn file-button"><ImageIcon /> {assetBusy ? "Enviando…" : "Imagem alternativa"}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={assetBusy} onChange={e => { fileAdded(e.target.files?.[0], "fallback"); e.target.value = ""; }} /></label>
-            {layer.fallback && <button className="btn" onClick={() => patch({ fallback: undefined })}>Remover imagem alternativa</button>}
+            }}><input aria-label={t("Nome do novo espaço")} value={slotName} onChange={e => setSlotName(e.target.value)} maxLength={100} placeholder={t("Novo espaço")} /><button className="btn" disabled={!slotName.trim()}>{t("Criar")}</button></form>
+            {layer.slot && layer.slot !== "host" && <button className="btn" onClick={() => onInvite(layer.slot!)}><Link2 />{t(" Copiar convite")}</button>}
+            <label className="check"><input type="checkbox" checked={layer.mirror ?? false} onChange={e => patch({ mirror: e.target.checked })} />{t("Espelhar vídeo")}</label>
+            <label className="check"><input type="checkbox" checked={layer.cameraFrame ?? false} onChange={e => patch({ cameraFrame: e.target.checked })} />{t("Moldura da câmera")}</label>
+            <label>{t("Arredondamento")}<input type="range" value={layer.radius ?? 0} min={0} max={50} onChange={e => patch({ radius: +e.target.value })} /></label>
+            <label>{t("Zoom da câmera ")}<output>{Math.round((layer.cameraZoom ?? 1) * 100)}%</output><input type="range" min={1} max={3} step={.01} value={layer.cameraZoom ?? 1} onChange={e => patch({ cameraZoom: +e.target.value })} /></label>
+            <label>{t("Posição horizontal")}<input type="range" value={layer.focusX ?? .5} min={0} max={1} step={.01} onChange={e => patch({ focusX: +e.target.value })} /></label>
+            <label>{t("Posição vertical")}<input type="range" value={layer.focusY ?? .5} min={0} max={1} step={.01} onChange={e => patch({ focusY: +e.target.value })} /></label>
+            <label className="btn file-button"><ImageIcon /> {assetBusy ? t("Enviando…") : t("Imagem alternativa")}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={assetBusy} onChange={e => { fileAdded(e.target.files?.[0], "fallback"); e.target.value = ""; }} /></label>
+            {layer.fallback && <button className="btn" onClick={() => patch({ fallback: undefined })}>{t("Remover imagem alternativa")}</button>}
           </>}
-          {(layer.kind === "camera" || layer.kind === "image") && <label>Ajuste<select value={layer.fit ?? (layer.kind === "camera" ? "cover" : "contain")} onChange={e => patch({ fit: e.target.value as Layer["fit"] })}>
-            <option value="cover">Preencher</option><option value="contain">Conter</option>
+          {(layer.kind === "camera" || layer.kind === "image") && <label>{t("Ajuste")}<select value={layer.fit ?? (layer.kind === "camera" ? "cover" : "contain")} onChange={e => patch({ fit: e.target.value as Layer["fit"] })}>
+            <option value="cover">{t("Preencher")}</option><option value="contain">{t("Conter")}</option>
           </select></label>}
-          {layer.kind === "image" && <label className="btn file-button"><ImageIcon /> {assetBusy ? "Enviando…" : layer.image ? "Trocar imagem" : "Importar imagem"}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={assetBusy} onChange={e => { fileAdded(e.target.files?.[0], "image"); e.target.value = ""; }} /></label>}
+          {layer.kind === "image" && <label className="btn file-button"><ImageIcon /> {assetBusy ? t("Enviando…") : layer.image ? t("Trocar imagem") : t("Importar imagem")}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={assetBusy} onChange={e => { fileAdded(e.target.files?.[0], "image"); e.target.value = ""; }} /></label>}
           {layer.kind === "text" && <>
-            <label>Texto<textarea maxLength={1000} value={layer.text ?? ""} onChange={e => patch({ text: e.target.value })} /></label>
-            <label>Tamanho<input type="range" value={layer.size ?? 4} min={.5} max={30} step={.1} onChange={e => patch({ size: +e.target.value })} /></label>
-            <label>Cor<input type="color" value={layer.color ?? "#ffffff"} onChange={e => patch({ color: e.target.value })} /></label>
-            <label>Alinhamento<select value={layer.align ?? "center"} onChange={e => patch({ align: e.target.value as Layer["align"] })}><option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option></select></label>
-            <label className="check"><input type="checkbox" checked={layer.bold ?? false} onChange={e => patch({ bold: e.target.checked })} />Negrito</label>
+            <label>{t("Texto")}<textarea maxLength={1000} value={layer.text ?? ""} onChange={e => patch({ text: e.target.value })} /></label>
+            <label>{t("Tamanho")}<input type="range" value={layer.size ?? 4} min={.5} max={30} step={.1} onChange={e => patch({ size: +e.target.value })} /></label>
+            <label>{t("Cor")}<input type="color" value={layer.color ?? "#ffffff"} onChange={e => patch({ color: e.target.value })} /></label>
+            <label>{t("Alinhamento")}<select value={layer.align ?? "center"} onChange={e => patch({ align: e.target.value as Layer["align"] })}><option value="left">{t("Esquerda")}</option><option value="center">{t("Centro")}</option><option value="right">{t("Direita")}</option></select></label>
+            <label className="check"><input type="checkbox" checked={layer.bold ?? false} onChange={e => patch({ bold: e.target.checked })} />{t("Negrito")}</label>
           </>}
           {layer.kind === "tabletop" && <>
             <TabletopUrl key={layer.id} initial={layer.url ?? ""} onChange={url => patch({ url })} />
-            <label>Exibição<select value={layer.tabletopMode ?? "embed"} onChange={e => patch({ tabletopMode: e.target.value as Layer["tabletopMode"] })}><option value="embed">Incorporar (iframe)</option><option value="capture">Compartilhar aba</option></select></label>
-            {safeLink(layer.url) && <a className="btn" href={safeLink(layer.url)} target="_blank" rel="noreferrer"><Link2 /> Abrir tabletop</a>}
-            {layer.tabletopMode === "embed" ? <small className="muted">Se o site bloquear a incorporação, use Compartilhar aba.</small>
-              : <button className="btn" onClick={() => asyncError(() => onCapture(layer))}><Monitor /> {stage.capture ? "Parar captura" : "Selecionar aba"}</button>}
+            <label>{t("Exibição")}<select value={layer.tabletopMode ?? "embed"} onChange={e => patch({ tabletopMode: e.target.value as Layer["tabletopMode"] })}><option value="embed">{t("Incorporar (iframe)")}</option><option value="capture">{t("Compartilhar aba")}</option></select></label>
+            {safeLink(layer.url) && <a className="btn" href={safeLink(layer.url)} target="_blank" rel="noreferrer"><Link2 />{t(" Abrir tabletop")}</a>}
+            {layer.tabletopMode === "embed" ? <small className="muted">{t("Se o site bloquear a incorporação, use Compartilhar aba.")}</small>
+              : <button className="btn" onClick={() => asyncError(() => onCapture(layer))}><Monitor /> {stage.capture ? t("Parar captura") : t("Selecionar aba")}</button>}
             <fieldset className="tabletop-props">
-              <legend>Capa do tabletop</legend>
-              {layer.tabletopCover && <img className="tabletop-cover-thumb" src={assets(layer.tabletopCover)} alt="Prévia da capa" />}
-              <label className="btn file-button"><ImageIcon /> {layer.tabletopCover ? "Substituir imagem" : "Importar imagem"}
+              <legend>{t("Capa do tabletop")}</legend>
+              {layer.tabletopCover && <img className="tabletop-cover-thumb" src={assets(layer.tabletopCover)} alt={t("Prévia da capa")} />}
+              <label className="btn file-button"><ImageIcon /> {layer.tabletopCover ? t("Substituir imagem") : t("Importar imagem")}
                 <input type="file" accept="image/png,image/jpeg,image/webp" disabled={assetBusy} onChange={e => {
                   fileAdded(e.target.files?.[0], "tabletopCover"); e.target.value = "";
                 }} />
               </label>
-              {images.length > 0 && <label>Imagem da biblioteca<select value={images.some(item => item.name === layer.tabletopCover) ? layer.tabletopCover : ""}
+              {images.length > 0 && <label>{t("Imagem da biblioteca")}<select value={images.some(item => item.name === layer.tabletopCover) ? layer.tabletopCover : ""}
                 onChange={e => { if (e.target.value) patch({ tabletopCover: e.target.value }); }}>
-                <option value="">Selecionar imagem</option>{images.map(item => <option key={item.name} value={item.name}>{item.label}</option>)}
+                <option value="">{t("Selecionar imagem")}</option>{images.map(item => <option key={item.name} value={item.name}>{item.label}</option>)}
               </select></label>}
               {(layer.tabletopCover || layer.tabletopTemplate) && <button type="button" className="btn"
-                onClick={() => patch({ tabletopCover: undefined, tabletopTemplate: undefined })}>Remover capa</button>}
-              <label>Encaixe<select value={layer.fit ?? "cover"} onChange={e => patch({ fit: e.target.value as Layer["fit"] })}>
-                <option value="cover">Preencher</option><option value="contain">Conter</option></select></label>
-              <label>Foco horizontal<input type="range" min={0} max={1} step={.01} value={layer.focusX ?? .5} onChange={e => patch({ focusX: +e.target.value })} /></label>
-              <label>Foco vertical<input type="range" min={0} max={1} step={.01} value={layer.focusY ?? .5} onChange={e => patch({ focusY: +e.target.value })} /></label>
-              <label>Arredondamento<input type="range" min={0} max={50} value={layer.radius ?? 0} onChange={e => patch({ radius: +e.target.value })} /></label>
+                onClick={() => patch({ tabletopCover: undefined, tabletopTemplate: undefined })}>{t("Remover capa")}</button>}
+              <label>{t("Encaixe")}<select value={layer.fit ?? "cover"} onChange={e => patch({ fit: e.target.value as Layer["fit"] })}>
+                <option value="cover">{t("Preencher")}</option><option value="contain">{t("Conter")}</option></select></label>
+              <label>{t("Foco horizontal")}<input type="range" min={0} max={1} step={.01} value={layer.focusX ?? .5} onChange={e => patch({ focusX: +e.target.value })} /></label>
+              <label>{t("Foco vertical")}<input type="range" min={0} max={1} step={.01} value={layer.focusY ?? .5} onChange={e => patch({ focusY: +e.target.value })} /></label>
+              <label>{t("Arredondamento")}<input type="range" min={0} max={50} value={layer.radius ?? 0} onChange={e => patch({ radius: +e.target.value })} /></label>
             </fieldset>
           </>}
         </>}
       </aside>
     </div>
-    {menu && <div className="context-menu" role="group" aria-label="Ações da camada" style={{ left: menu.x, top: menu.y }} onClick={e => e.stopPropagation()}>
-      <button onClick={duplicate}><Copy /> Duplicar</button><button onClick={() => shift(1)}><ArrowUp /> Subir camada</button><button onClick={() => shift(-1)}><ArrowDown /> Descer camada</button>
-      <button onClick={() => moveToEdge(true)}><ArrowUpToLine /> Trazer para frente</button>
-      <button onClick={() => moveToEdge(false)}><ArrowDownToLine /> Enviar para trás</button>
-      <button onClick={renameLayer}><Pencil /> Renomear camada</button>
-      <button onClick={() => { if (layer) patch({ locked: !layer.locked }); setMenu(null); }}>{layer?.locked ? <Unlock /> : <Lock />} {layer?.locked ? "Desbloquear" : "Bloquear"}</button>
-      <button onClick={remove} disabled={layer?.locked}><Trash2 /> Excluir</button>
+    {menu && <div className="context-menu" role="group" aria-label={t("Ações da camada")} style={{ left: menu.x, top: menu.y }} onClick={e => e.stopPropagation()}>
+      <button onClick={duplicate}><Copy />{t(" Duplicar")}</button><button onClick={() => shift(1)}><ArrowUp />{t(" Subir camada")}</button><button onClick={() => shift(-1)}><ArrowDown />{t(" Descer camada")}</button>
+      <button onClick={() => moveToEdge(true)}><ArrowUpToLine />{t(" Trazer para frente")}</button>
+      <button onClick={() => moveToEdge(false)}><ArrowDownToLine />{t(" Enviar para trás")}</button>
+      <button onClick={renameLayer}><Pencil />{t(" Renomear camada")}</button>
+      <button onClick={() => { if (layer) patch({ locked: !layer.locked }); setMenu(null); }}>{layer?.locked ? <Unlock /> : <Lock />} {layer?.locked ? t("Desbloquear") : t("Bloquear")}</button>
+      <button onClick={remove} disabled={layer?.locked}><Trash2 />{t(" Excluir")}</button>
     </div>}
   </section>;
 }
 
 function TabletopUrl({ initial, onChange }: { initial: string; onChange: (value: string) => void }) {
+  const t = useTranslation();
   const [url, setUrl] = useState(initial);
   const [invalid, setInvalid] = useState(false);
-  return <label>Link externo<input type="url" value={url} placeholder="https://" aria-invalid={invalid} onChange={e => { setUrl(e.target.value); setInvalid(false); }} onBlur={() => {
+  return <label>{t("Link externo")}<input type="url" value={url} placeholder="https://" aria-invalid={invalid} onChange={e => { setUrl(e.target.value); setInvalid(false); }} onBlur={() => {
     const value = url.trim();
     const valid = safeLink(value);
     if (value && !valid) { setInvalid(true); return; }
     if ((valid ?? "") !== initial) onChange(valid ?? "");
-  }} />{invalid && <small className="error-text">Informe um endereço HTTP ou HTTPS.</small>}</label>;
+  }} />{invalid && <small className="error-text">{t("Informe um endereço HTTP ou HTTPS.")}</small>}</label>;
 }

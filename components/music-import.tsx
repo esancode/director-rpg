@@ -8,6 +8,7 @@ import { importAudioLink, musicMetadata, storeMusic } from "@/lib/music-files";
 import { parseMusicLink, type MusicCommand, type MusicSource, type MusicTrack } from "@/lib/music-model";
 import type { Studio } from "@/lib/model";
 import { Modal } from "./modal";
+import { useTranslation } from "@/components/language";
 
 const audioAccept = ".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg";
 type AudioFile = Awaited<ReturnType<typeof musicMetadata>>;
@@ -27,19 +28,21 @@ export function musicTime(seconds: number | null) {
 }
 
 function AudioPreview({ blob }: { blob: Blob }) {
+  const t = useTranslation();
   const [url, setUrl] = useState<string>();
   useEffect(() => {
     const url = URL.createObjectURL(blob);
     const timer = window.setTimeout(() => setUrl(url), 0);
     return () => { window.clearTimeout(timer); URL.revokeObjectURL(url); };
   }, [blob]);
-  return <audio controls preload="none" src={url} aria-label="Ouvir prévia no navegador" />;
+  return <audio controls preload="none" src={url} aria-label={t("Ouvir prévia no navegador")} />;
 }
 
 export function MusicImport({ track, tracks, hosted, onChange, onClose, onSaved }: {
   track?: MusicTrack; tracks: MusicTrack[]; hosted: boolean;
   onChange: (command: MusicCommand) => Promise<Studio>; onClose: () => void; onSaved: (message: string) => void;
 }) {
+  const t = useTranslation();
   const [mode, setMode] = useState<"file" | "link">("file");
   const [input, setInput] = useState("");
   const [lookup, setLookup] = useState<Lookup>();
@@ -133,13 +136,13 @@ export function MusicImport({ track, tracks, hosted, onChange, onClose, onSaved 
         }
         saved++;
       }
-      onSaved(track ? "Faixa pronta para tocar na sessão." : saved === 1 ? "Música adicionada à biblioteca." : saved + " músicas adicionadas à biblioteca.");
+      onSaved(track ? "Faixa pronta para tocar na sessão." : saved === 1 ? "Música adicionada à biblioteca." : t("{count} músicas adicionadas à biblioteca.", { count: saved }));
     } catch (reason) {
       if (saved) {
         setFiles(previews.slice(saved).map((preview, index) => ({ ...preview, name: names[index + saved] ?? preview.name })));
         setNames({});
       }
-      setError((saved ? saved + " faixa(s) adicionada(s). " : "") + message(reason));
+      setError(saved ? t("{count} faixa(s) adicionada(s). {error}", { count: saved, error: t(message(reason)) }) : message(reason));
     } finally { setBusy(false); }
   }
 
@@ -148,37 +151,37 @@ export function MusicImport({ track, tracks, hosted, onChange, onClose, onSaved 
   }
 
   const previewError = mode === "link" ? linkResult?.error : undefined;
-  return <Modal title={track?.asset ? "Origem da faixa" : track ? "Vincular áudio à sessão" : "Adicionar música"} onClose={() => { if (!busy) onClose(); }}>
+  return <Modal title={track?.asset ? t("Origem da faixa") : track ? t("Vincular áudio à sessão") : t("Adicionar música")} onClose={() => { if (!busy) onClose(); }}>
     {track && existingSource && <SourcePreview source={existingSource} youtube={original} name={track.name} attached={!!track.asset} />}
     {!track?.asset && <form className="music-import" onSubmit={e => { e.preventDefault(); void save(); }}>
-      <div className="music-import-modes" aria-label="Origem da música">
-        <button type="button" className={"btn " + (mode === "file" ? "primary" : "")} aria-pressed={mode === "file"} disabled={busy || reading} onClick={() => switchMode("file")}><Upload /> Importar arquivo</button>
-        <button type="button" className={"btn " + (mode === "link" ? "primary" : "")} aria-pressed={mode === "link"} disabled={busy || reading} onClick={() => switchMode("link")}><Link2 /> Importar por link</button>
+      <div className="music-import-modes" aria-label={t("Origem da música")}>
+        <button type="button" className={"btn " + (mode === "file" ? "primary" : "")} aria-pressed={mode === "file"} disabled={busy || reading} onClick={() => switchMode("file")}><Upload />{t(" Importar arquivo")}</button>
+        <button type="button" className={"btn " + (mode === "link" ? "primary" : "")} aria-pressed={mode === "link"} disabled={busy || reading} onClick={() => switchMode("link")}><Link2 />{t(" Importar por link")}</button>
       </div>
-      {mode === "link" ? <label>{track ? "Link direto do áudio" : "Link da música"}<input type="url" maxLength={4096} placeholder="https://…" value={input}
+      {mode === "link" ? <label>{track ? t("Link direto do áudio") : t("Link da música")}<input type="url" maxLength={4096} placeholder="https://…" value={input}
         disabled={busy} onChange={e => { setInput(e.target.value); setLookup(undefined); setNames({}); setError(""); }} /></label>
-        : <label className="btn file-button"><Upload /> Escolher {track ? "arquivo autorizado" : "MP3, WAV ou OGG"}
+        : <label className="btn file-button"><Upload />{t(" Escolher ")}{track ? t("arquivo autorizado") : t("MP3, WAV ou OGG")}
           <input type="file" accept={audioAccept} multiple={!track} disabled={busy || reading} onChange={e => {
             const selected = Array.from(e.target.files ?? []);
             e.target.value = "";
             void chooseFiles(selected);
           }} />
         </label>}
-      {(loading || reading || busy) && <small role="status">{busy ? "Salvando na biblioteca…" : "Buscando dados da música…"}</small>}
+      {(loading || reading || busy) && <small role="status">{busy ? t("Salvando na biblioteca…") : t("Buscando dados da música…")}</small>}
       {previews.map((preview, index) => <div className="music-import-item" key={preview.file?.asset ?? preview.source?.url}>
         {preview.source?.kind === "youtube"
           ? <SourcePreview source={preview.source} youtube={preview.youtube} name={preview.name} preview />
-          : <small>{preview.source ? "Áudio externo" : "Arquivo de áudio"} · {musicTime(preview.duration)}</small>}
+          : <small>{preview.source ? t("Áudio externo") : t("Arquivo de áudio")} · {t(musicTime(preview.duration))}</small>}
         {preview.file && <AudioPreview blob={preview.file.blob} />}
-        {!track && <label>Nome da faixa<input value={names[index] ?? preview.name} required maxLength={100} disabled={busy}
+        {!track && <label>{t("Nome da faixa")}<input value={names[index] ?? preview.name} required maxLength={100} disabled={busy}
           onChange={e => setNames({ ...names, [index]: e.target.value })} /></label>}
       </div>)}
       {!track && !!previews.length && <div className="music-import-options">
-        <label>Volume inicial <input type="range" min={0} max={1} step={.01} value={volume} disabled={busy} onChange={e => setVolume(+e.target.value)} /> <output>{Math.round(volume * 100)}%</output></label>
-        <label><input type="checkbox" checked={repeat} disabled={busy} onChange={e => setRepeat(e.target.checked)} /> Repetir</label>
+        <label>{t("Volume inicial ")}<input type="range" min={0} max={1} step={.01} value={volume} disabled={busy} onChange={e => setVolume(+e.target.value)} /> <output>{Math.round(volume * 100)}%</output></label>
+        <label><input type="checkbox" checked={repeat} disabled={busy} onChange={e => setRepeat(e.target.checked)} />{t(" Repetir")}</label>
       </div>}
-      {(error || previewError) && <small role="alert" className="error-text">{error || previewError}</small>}
-      <button className="btn primary" disabled={!previews.length || busy || reading}>{track ? "Vincular à faixa" : "Adicionar à biblioteca"}</button>
+      {(error || previewError) && <small role="alert" className="error-text">{t(error || previewError || "")}</small>}
+      <button className="btn primary" disabled={!previews.length || busy || reading}>{track ? t("Vincular à faixa") : t("Adicionar à biblioteca")}</button>
     </form>}
   </Modal>;
 }
@@ -186,20 +189,21 @@ export function MusicImport({ track, tracks, hosted, onChange, onClose, onSaved 
 function SourcePreview({ source, youtube, name, attached, preview }: {
   source: Extract<MusicSource, { kind: "youtube" }>; youtube?: YouTubeMetadata; name: string; attached?: boolean; preview?: boolean;
 }) {
+  const t = useTranslation();
   const [showPlayer, setShowPlayer] = useState(false);
   return <><div className="music-source-preview">
     {youtube?.thumbnail ? <img src={youtube.thumbnail} alt="" referrerPolicy="no-referrer" /> : <Music2 aria-hidden="true" />}
     <div>
       <a href={source.url} target="_blank" rel="noreferrer">{youtube?.title ?? name}</a>
-      <small>{source.platform} · {musicTime(youtube?.duration ?? null)}</small>
-      <small>{youtube?.restricted && "O vídeo tem restrições de reprodução. "}{attached
-        ? "A mixagem usa o arquivo associado."
-        : "Para usar os efeitos e tocar na sessão, vincule um arquivo ou link direto de áudio autorizado."}</small>
+      <small>{source.platform} · {t(musicTime(youtube?.duration ?? null))}</small>
+      <small>{youtube?.restricted && t("O vídeo tem restrições de reprodução. ")}{attached
+        ? t("A mixagem usa o arquivo associado.")
+        : t("Para usar os efeitos e tocar na sessão, vincule um arquivo ou link direto de áudio autorizado.")}</small>
     </div>
   </div>
     {preview && youtube && !youtube.restricted && (showPlayer
       ? <iframe className="music-youtube-preview" src={"https://www.youtube-nocookie.com/embed/" + source.videoId + "?playsinline=1"}
-        title={"Player do YouTube · " + name} referrerPolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture" allowFullScreen />
-      : <button type="button" className="btn" onClick={() => setShowPlayer(true)}>Ver prévia no YouTube</button>)}
+        title={t("Player do YouTube · ") + name} referrerPolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture" allowFullScreen />
+      : <button type="button" className="btn" onClick={() => setShowPlayer(true)}>{t("Ver prévia no YouTube")}</button>)}
   </>;
 }
