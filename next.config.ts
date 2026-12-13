@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { privatePaths } from "./lib/site";
 
 const nextConfig: NextConfig = {
   agentRules: false,
@@ -24,7 +25,11 @@ const nextConfig: NextConfig = {
           "connect-src 'self' https: wss: data: blob:" + local, "frame-src https:", "worker-src 'self' blob:",
         ].join("; ") },
       ],
-    }, ...["/entrada/:path*", "/mestre"].map(source => ({
+    }, ...["/capturas/:path*", "/brand/:path*"].map(source => ({
+      source, headers: [{ key: "Cache-Control", value: "public, max-age=86400" }],
+    })), ...privatePaths.map(path => ({
+      source: path + "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+    })), ...["/entrada/:path*", "/mestre"].map(source => ({
       source, headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
     }))];
   },

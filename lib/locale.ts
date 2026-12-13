@@ -1,9 +1,15 @@
 import "server-only";
-import { cookies } from "next/headers";
-import { languageCookie, parseLanguage, translation } from "./i18n";
+import { cookies, headers } from "next/headers";
+import { languageCookie, parseLanguage, translation, type Language } from "./i18n";
+import { localeHeader } from "./site";
+
+export async function readPublicLanguage(): Promise<Language | undefined> {
+  const language = (await headers()).get(localeHeader);
+  return language ? parseLanguage(language) : undefined;
+}
 
 export async function readLanguage() {
-  return parseLanguage((await cookies()).get(languageCookie)?.value);
+  return (await readPublicLanguage()) ?? parseLanguage((await cookies()).get(languageCookie)?.value);
 }
 
 export async function getTranslation() {

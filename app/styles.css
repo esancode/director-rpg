@@ -433,7 +433,7 @@ label:not(.btn, .volume) { display: grid; gap: 6px; color: var(--muted); }
 
 .access-shell { min-height: 100dvh; display: grid; place-items: center; padding: 22px; background: radial-gradient(ellipse at 50% 35%, #2a111c, #100b0e 64%, #0b080c); }
 .public-home, .public-document { width: min(100% - 36px, 1320px); margin: 0 auto; }
-.public-nav, .public-intro, .public-features { border-bottom: 1px solid var(--edge); }
+.public-nav, .public-intro { border-bottom: 1px solid var(--edge); }
 .public-nav, .public-nav nav, .public-footer, .public-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
 .public-nav { justify-content: space-between; padding: 15px 0; }
 .public-nav nav, .public-footer { color: var(--muted); }
@@ -446,10 +446,22 @@ label:not(.btn, .volume) { display: grid; gap: 6px; color: var(--muted); }
 .public-preview { margin: 0; }
 .public-preview img { display: block; width: 100%; height: auto; border: 1px solid #61323f; border-radius: 11px; box-shadow: 0 12px 35px #0008; }
 .public-preview figcaption { margin-top: 8px; color: var(--muted); font-size: 12px; }
-.public-features { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; padding-block: 22px; }
-.public-features div { display: flex; align-items: center; gap: 8px; }
-.public-features svg { color: #f48695; flex: none; }
+.public-benefits { border-bottom: 1px solid var(--edge); padding-block: clamp(28px, 5vw, 60px); }
+.public-benefits h2, .public-faq h2 { font-size: clamp(22px, 3vw, 32px); line-height: 1.2; letter-spacing: -.025em; margin-bottom: 20px; }
+.public-benefit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 24px; }
+.public-benefit-grid article { border-top: 1px solid var(--edge); padding-top: 14px; }
+.public-benefit-grid svg { color: #f48695; }
+.public-benefit-grid h3 { margin-block: 6px; font-size: 17px; }
+.public-benefit-grid h3 a:hover, .public-benefit-grid h3 a:focus-visible { color: #ffa9b4; text-decoration: underline; }
+.public-benefit-grid p, .public-faq details p { color: var(--muted); line-height: 1.55; }
+.public-faq { padding-block: clamp(28px, 5vw, 60px); max-width: 780px; }
+.public-faq details { border-top: 1px solid var(--edge); }
+.public-faq details:last-child { border-bottom: 1px solid var(--edge); }
+.public-faq summary { padding-block: 12px; cursor: pointer; font-weight: 600; }
+.public-faq summary::marker { color: #f48695; }
+.public-faq details p { padding: 0 12px 14px 16px; }
 .public-footer { padding-block: 20px; }
+.public-home > .public-footer { border-top: 1px solid var(--edge); }
 .public-document { max-width: 720px; padding-block: 32px; line-height: 1.6; }
 .public-document h1 { font-size: 34px; margin: 16px 0; }
 .public-document h2 { font-size: 19px; margin: 18px 0 4px; }
@@ -457,6 +469,22 @@ label:not(.btn, .volume) { display: grid; gap: 6px; color: var(--muted); }
 .public-document li { margin-bottom: 8px; }
 .public-document a { color: #f6a1ac; text-decoration: underline; }
 .public-document .brand { text-decoration: none; }
+.public-breadcrumb { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 20px; color: var(--muted); font-size: 13px; }
+.public-guide h1 { line-height: 1.14; font-size: clamp(27px, 5vw, 42px); letter-spacing: -.025em; }
+.public-guide h2 { margin-top: 22px; }
+.public-guide article ol { margin-top: 10px; }
+.public-guide-list, .guide-related ul { list-style: none; padding: 0; }
+.public-guide-list { margin-block: 24px; }
+.public-guide-list li { border-top: 1px solid var(--edge); padding-block: 14px; margin: 0; }
+.public-guide-list li:last-child { border-bottom: 1px solid var(--edge); }
+.public-guide-list h2 { margin-top: 0; }
+.guide-answer { font-size: 16px; max-width: 68ch; }
+.guide-capture { margin: 20px 0; }
+.guide-capture img { display: block; max-width: 100%; height: auto; border: 1px solid var(--edge); border-radius: 8px; }
+.guide-capture figcaption { color: var(--muted); font-size: 12px; margin-top: 6px; }
+.guide-action { margin-block: 24px; }
+.guide-action .btn, .guide-action .btn:hover { color: #fff; text-decoration: none; }
+.guide-related { border-top: 1px solid var(--edge); }
 @media (max-width: 780px) { .public-intro { grid-template-columns: 1fr; } }
 .access-card { display: grid; gap: 15px; padding: 24px; min-width: 0; width: min(100%, 445px); box-shadow: 0 13px 45px #060407bd; }
 .access-card .brand { margin-bottom: 5px; }

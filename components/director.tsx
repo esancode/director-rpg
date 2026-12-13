@@ -25,7 +25,7 @@ import { LiveStage, safeLink, Stage, warmOverlay } from "./stage";
 import { CampaignPicker } from "./campaign-picker";
 import { SceneDesk } from "./scene-desk";
 import { Brand } from "@/components/brand";
-import { LanguagePicker, useTranslation } from "@/components/language";
+import { LanguagePicker, useLanguage } from "@/components/language";
 
 type Page = "direction" | "scenes" | "overlays" | "music" | "settings";
 type Command = { action: string; [key: string]: unknown };
@@ -53,7 +53,7 @@ function Clock({ start }: { start?: number }) {
 }
 
 export function Director({ hosted }: { hosted: boolean }) {
-  const t = useTranslation();
+  const { language, t } = useLanguage();
   const initialTranslation = useRef(t);
   const router = useRouter();
   const { studio, setStudio } = useStudio();
@@ -455,7 +455,7 @@ export function Director({ hosted }: { hosted: boolean }) {
     <aside className="sidebar">
       <nav aria-label={t("Menu principal")}>{navigation.map(([key, label, Icon]) => <button key={key} disabled={!!editor} className={page === key ? "active" : ""} aria-label={t(label)} aria-current={page === key ? "page" : undefined} onClick={() => navigate(key)}><Icon /><span>{t(label)}</span></button>)}</nav>
       <div className="sidebar-sigil" aria-hidden="true" />
-      <div className="sidebar-foot"><span/>{hosted ? t("Estúdio online") : t("Estúdio local")}<Link href="/guia" target="_blank" rel="noreferrer" title={t("Guia do mestre")} aria-label={t("Abrir guia do mestre")}><Link2 size={13} /></Link></div>
+      <div className="sidebar-foot"><span/>{hosted ? t("Estúdio online") : t("Estúdio local")}<Link href={language === "en" ? "/guide" : "/guia"} target="_blank" rel="noreferrer" title={t("Guia do mestre")} aria-label={t("Abrir guia do mestre")}><Link2 size={13} /></Link></div>
     </aside>
     <main className={"desk" + (page === "direction" && !editor ? " direction-desk" : "")}>
       {editor ? <Editor key={editor.id} initial={editor} slots={studio.slots} stage={stage} assets={assets} images={images} room={room} hosted={hosted} localCapture={localCapture} onSave={save} onClose={() => setEditor(null)} onSlot={newSlot} onInvite={slot => run(() => invite(slot))} onCapture={capture} /> : <>

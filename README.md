@@ -8,7 +8,7 @@ O Director RPG é uma ferramenta gratuita, sem anúncios e de código aberto par
 
 A interface abre em inglês por padrão. Escolha **Português** no seletor de idioma da página inicial ou nas configurações do estúdio.
 
-[Abrir a beta do Director RPG](https://director-rpg.vercel.app) · [Experimentar sem conta](https://director-rpg.vercel.app/demo)
+[English README](README.en.md) · [Abrir o site em português](https://director-rpg.vercel.app/pt-br) · [Experimentar sem conta](https://director-rpg.vercel.app/demo) · [Guias públicos](https://director-rpg.vercel.app/guias)
 
 ![Estúdio local do Director RPG com a nova marca e a campanha modelo O Outro Lado](public/capturas/estudio-director-rpg.png)
 
@@ -54,6 +54,7 @@ npm run start
 - [Privacidade e dados](docs/PRIVACIDADE.md)
 - [Roadmap](docs/ROADMAP.md) e [changelog](CHANGELOG.md)
 - [Identidade visual e arquivos para divulgação](docs/MARCA.md)
+- [SEO, indexação e migração de domínio](docs/seo.md)
 - [Notas e checklist da beta](docs/BETA.md) e [relatório de auditoria](docs/AUDITORIA-BETA.md)
 
 Haverá diferenças de codecs, autoplay e captura entre navegadores. Endereços de iframes já mostrados continuam sujeitos ao serviço externo. O navegador do mestre precisa transmitir a música e permanecer aberto para manter a captura de tela. A troca de campanhas com sessão ativa pede confirmação. Franquias, banda, armazenamento, e-mail e hospedagem podem gerar custos do operador.
@@ -62,4 +63,4 @@ Haverá diferenças de codecs, autoplay e captura entre navegadores. Endereços 
 
 O código original é distribuído sob [MIT](LICENSE), de Erick Vicente Barreto. Consulte os [créditos e licenças de terceiros](docs/LICENCAS.md). O projeto é independente de propriedades intelectuais de RPG de terceiros.
 
-Leia [como contribuir](CONTRIBUTING.md) e o [código de conduta](CODE_OF_CONDUCT.md). Depois da abertura do repositório, use os templates de issues para bugs, sugestões e documentação. Relate vulnerabilidades pelo [canal privado](SECURITY.md).
+Leia [como contribuir](CONTRIBUTING.md) e o [código de conduta](CODE_OF_CONDUCT.md). Use os templates de issues para bugs, sugestões e documentação. Relate vulnerabilidades pelo [canal privado](SECURITY.md).

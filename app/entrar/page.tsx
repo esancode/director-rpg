@@ -6,6 +6,9 @@ import { Brand } from "@/components/brand";
 import { LanguagePicker } from "@/components/language";
 import { accountConfigured, signupEnabled } from "@/lib/server";
 import { getTranslation } from "@/lib/locale";
+import { noIndex } from "@/lib/seo";
+
+export const metadata = noIndex;
 
 export default async function SignInPage() {
   const t = await getTranslation();

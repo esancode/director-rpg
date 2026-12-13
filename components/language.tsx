@@ -2,7 +2,8 @@
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { languageCookie, languages, parseLanguage, translation, type Language } from "@/lib/i18n";
+import { languages, parseLanguage, translation, type Language } from "@/lib/i18n";
+import { saveLanguagePreference } from "@/lib/language-preference";
 
 const LocaleContext = createContext<{
   language: Language;
@@ -14,7 +15,7 @@ export function LanguageProvider({ initial, children }: { initial: Language; chi
   const [language, setLanguage] = useState(initial);
   const router = useRouter();
   const changeLanguage = useCallback((next: Language) => {
-    document.cookie = `${languageCookie}=${next}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
+    saveLanguagePreference(next);
     document.documentElement.lang = next;
     setLanguage(next);
     router.refresh();
@@ -23,7 +24,7 @@ export function LanguageProvider({ initial, children }: { initial: Language; chi
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
 }
 
-function useLanguage() {
+export function useLanguage() {
   const locale = useContext(LocaleContext);
   if (!locale) throw new Error("LanguageProvider is missing.");
   return locale;

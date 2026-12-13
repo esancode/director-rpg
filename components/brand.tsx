@@ -9,6 +9,6 @@ export function Brand({ href, showVersion = false }: { href?: string; showVersio
   </>;
 
   return href
-    ? <Link href={href} className="brand">{content}</Link>
+    ? <Link href={href} prefetch={false} className="brand">{content}</Link>
     : <div className="brand">{content}</div>;
 }

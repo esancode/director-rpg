@@ -2,6 +2,8 @@
 
 O estúdio local roda com `npm run dev` e não exige conta nem infraestrutura externa. O acesso compartilhado usa **Supabase** para contas, banco e arquivos e **LiveKit** para mídia. Use Node.js 22.22 ou superior, npm e HTTPS fora do localhost.
 
+O [guia de SEO e indexação](seo.md) cobre o domínio canônico, a migração de URLs e a verificação do site nas ferramentas de pesquisa.
+
 ## Serviços gerenciados
 
 1. Crie o seu projeto no Supabase. No SQL Editor, aplique primeiro [schema.sql](../supabase/schema.sql) em um projeto vazio e depois [public_beta.sql](../supabase/migrations/202612120001_public_beta.sql). Em instalações existentes, faça backup e aplique apenas a migração nova. Ela não move campanhas nem objetos entre contas.
