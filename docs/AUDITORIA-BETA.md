@@ -34,6 +34,8 @@ O projeto mantém os componentes de editor, palco, música e campanhas existente
 - Em duas contas de staging, GoTrue enviou a confirmação ao Mailpit por SMTP. O teste verificou login após a confirmação, renovação da sessão, cookies HttpOnly, isolamento entre contas e bloqueio de requisições de outra origem. O Storage recebeu PNG e WAV por upload assinado, rejeitou um WAV com hash divergente e impediu que a segunda conta concluísse ou lesse os arquivos da primeira.
 - Com o LiveKit do Compose, a emissão de tokens respeitou aprovação de jogador, permissões de espectador e limite de vagas. O convite foi invalidado após encerrar a sessão.
 - O endereço privado definido no SECURITY.md recebeu o e-mail de teste na caixa de entrada.
+- Na instalação pública, o Brevo entregou a confirmação de cadastro. Foram verificados a ativação da conta, os redirecionamentos do Supabase após a configuração, o login, a renovação da sessão, o acesso à campanha legada e um upload assinado de WAV com leitura restrita. A sessão HTTPS com LiveKit Cloud exibiu as câmeras de mestre e jogador nos dois navegadores, incluindo espelhamento e revogação do convite ao encerrar. Foram usados dois contextos Chromium com dispositivos virtuais na mesma rede.
+- Antes da migração, foi salvo e verificado um backup local criptografado da campanha legada, dos metadados do Storage e dos sete arquivos. O repositório público também tem recebimento privado de relatos de segurança pelo GitHub.
 
 ## Limitações de segurança e operação
 
@@ -45,14 +47,9 @@ O projeto mantém os componentes de editor, palco, música e campanhas existente
 
 ## Pendências
 
-### Bloqueadores de publicação
-
-- Confirmar a entrega do SMTP da instalação online. No staging, o Mailpit verificou o envio, o recebimento e o link de confirmação dentro da rede de teste.
-- Obter autorização para abrir o repositório ou fazer deploy público. Fazer backup da instalação online e aplicar a migração antes da atualização. Verificar cadastro, arquivos e uma sessão no endereço HTTPS com dois dispositivos em redes diferentes.
-
 ### Melhorias importantes
 
-- Testar com leitores de tela e celular físico. Cobrir variações de Safari, TURN e latência elevada.
+- Testar com leitores de tela, celular físico e dispositivos em redes diferentes. Cobrir variações de Safari, TURN e latência elevada.
 - Revisar a licença dos binários opcionais do Sharp/libvips antes de distribuir imagens e testar restauração de backups.
 - Planejar transferência da área legada para uma conta após verificar titularidade. A migração atual preserva a área no proprietário existente.
 - Adotar processo periódico de limpeza para contas inativas, revisar custos reais e qualificar as ofertas gratuitas no ambiente escolhido.

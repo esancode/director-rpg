@@ -23,6 +23,8 @@ Durante a beta, podem ocorrer diferenças de captura, autoplay, codecs e reconex
 - [x] Confirmar com o mantenedor que o projeto nunca teve Git e revisar os arquivos do primeiro repositório local.
 - [x] Rodar o Compose no Ubuntu com Supabase Auth, PostgREST e Storage, receptor SMTP Mailpit e LiveKit em staging isolado.
 - [x] Configurar o contato privado no SECURITY.md e confirmar recebimento na caixa de entrada.
-- [ ] Validar a entrega de confirmações com o SMTP da instalação online e testar a sessão por HTTPS em dois dispositivos, de redes diferentes, incluindo TURN quando aplicável.
-- [ ] Fazer backup da instalação online, aplicar a migração da beta e verificar a atualização.
-- [ ] Obter autorização explícita para publicar. Só então criar o repositório público ou mudar sua visibilidade, configurar a URL e fazer deploy ou release.
+- [x] Validar a entrega de confirmações pelo Brevo, a ativação da conta e as URLs de retorno do Supabase.
+- [x] Fazer backup criptografado da campanha legada e dos sete arquivos, aplicar a migração e verificar a leitura após o deploy.
+- [x] Publicar a beta com autorização do mantenedor. [Código no GitHub](https://github.com/esancode/director-rpg) e [aplicação online](https://director-rpg.vercel.app).
+- [x] Verificar o convite, a aprovação e as duas câmeras pelo LiveKit Cloud no endereço HTTPS, em dois contextos Chromium com dispositivos virtuais. Conferir espelhamento e encerramento.
+- [ ] Testar uma sessão com dois dispositivos físicos em redes diferentes, incluindo TURN quando aplicável.

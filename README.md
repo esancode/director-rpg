@@ -2,7 +2,9 @@
 
 **Você conta a história. O Director cuida da experiência.**
 
-O Director RPG é uma ferramenta gratuita, sem anúncios e de código aberto para mestres de RPG de mesa. Reúne câmeras, microfones, overlays, músicas e mapas em um estúdio de direção audiovisual. Cada instalação pode usar sua própria infraestrutura. **v0.1.0 — Public Beta em preparação.**
+O Director RPG é uma ferramenta gratuita, sem anúncios e de código aberto para mestres de RPG de mesa. Reúne câmeras, microfones, overlays, músicas e mapas em um estúdio de direção audiovisual.
+
+[Abrir a beta do Director RPG](https://director-rpg.vercel.app) · [Experimentar sem conta](https://director-rpg.vercel.app/demo)
 
 ![Estúdio local do Director RPG com a campanha modelo O Outro Lado](public/capturas/estudio.png)
 
