@@ -3,7 +3,7 @@
 import {
   Aperture, Camera, CameraOff, ChevronDown, CircleDot, Clapperboard, Crop, Eye, EyeOff,
   ImageIcon, Link2, Maximize, Mic, MicOff, Monitor, MoreHorizontal, Music2, Plus, Radio,
-  Settings, Upload, X,
+  Settings, Upload, X, Film,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -13,7 +13,11 @@ import {
   api, ApiError, copy, fullscreen, hostAsset, importImage, inspectImage, localAsset, message,
   restoreAssets, storageKey, useStudio, type ImageInspection, type MediaTicket,
 } from "@/lib/client";
-import { activateOverlay, defaultCampaignId, defaultTransition, id, makeLayer, moveLayer, newStudio, ownCameraMirrored, prepareStudio, stageOf, type Layer, type Overlay, type OverlayImagePosition, type Slot, type Studio } from "@/lib/model";
+import { activateOverlay, cinematicBackdrop, defaultCampaignId, defaultTransition, id, makeLayer, moveLayer, newStudio, ownCameraMirrored, prepareStudio, stageOf, type Layer, type Overlay, type OverlayImagePosition, type Slot, type Studio } from "@/lib/model";
+import { changeCinematic } from "@/lib/cinematic-state";
+import type { CinematicCommand } from "@/lib/cinematics";
+import { sampleClock, type ClockSample } from "@/lib/cinematic-clock";
+import { CinematicsDesk } from "./cinematics-desk";
 import { changeCampaign, type CampaignCommand } from "@/lib/campaigns";
 import { emptyMusic, updateMusic, type MusicCommand } from "@/lib/music-model";
 import { CameraMirrorButton, captureError, DevicesPanel, getParticipant, ParticipantSignal, RoomAudio, useCameraMirror, useMedia, Volume, type InputKind } from "./media";
@@ -27,13 +31,14 @@ import { SceneDesk } from "./scene-desk";
 import { Brand } from "@/components/brand";
 import { LanguagePicker, useLanguage } from "@/components/language";
 
-type Page = "direction" | "scenes" | "overlays" | "music" | "settings";
+type Page = "direction" | "scenes" | "overlays" | "music" | "settings" | "cinematics";
 type Command = { action: string; [key: string]: unknown };
-type Result = { studio: Studio; revision: number; live?: boolean };
+type Result = { studio: Studio; revision: number; live?: boolean; serverNow?: number };
 type ImportDialog = { type: "import"; file: File; inspection: ImageInspection; position: OverlayImagePosition };
 type DialogData = { type: "rename" | "delete"; overlay: Overlay } | { type: "end" | "devices" | "invite" } | ImportDialog;
 const navigation = [
   ["direction", "Direção", Clapperboard], ["scenes", "Cenas", Monitor], ["overlays", "Overlays", ImageIcon],
+  ["cinematics", "Cinematics", Film],
   ["music", "Músicas", Music2], ["settings", "Configurações", Settings],
 ] as const;
 function elapsed(start: number, now: number) {
@@ -59,6 +64,8 @@ export function Director({ hosted }: { hosted: boolean }) {
   const { studio, setStudio } = useStudio();
   const localState = useRef<Studio | null>(null);
   const remoteRevision = useRef(-1);
+  const clock = useRef<ClockSample | undefined>(undefined);
+  const now = useCallback(() => Date.now() + (clock.current?.offset ?? 0), []);
   const [page, setPage] = useState<Page>("direction");
   const [editor, setEditor] = useState<Overlay | null>(null);
   const [accessClosed, setAccessClosed] = useState(false);
@@ -96,7 +103,12 @@ export function Director({ hosted }: { hosted: boolean }) {
   }, [setStudio]);
   const load = useCallback(async () => {
     if (hosted) {
-      try { receive(await api<Result>()); }
+      try {
+        const started = Date.now();
+        const response = await api<Result>();
+        clock.current = sampleClock(clock.current, response.serverNow, started);
+        receive(response);
+      }
       catch (reason) {
         if (reason instanceof ApiError && reason.status === 401) { setAccessClosed(true); setStudio(null); }
         else throw reason;
@@ -123,6 +135,7 @@ export function Director({ hosted }: { hosted: boolean }) {
 
   const liveSession = studio?.session?.id ?? null;
   const campaignId = studio?.campaignId ?? defaultCampaignId;
+  const privateCinematic = !!studio?.session?.cinematic && studio.session.cinematic.playback.status !== "loading";
   const localCapture = captureSource && captureSource.session === liveSession ? captureSource.stream : null;
   useEffect(() => {
     if (!hosted || !liveSession) return;
@@ -130,7 +143,9 @@ export function Director({ hosted }: { hosted: boolean }) {
     let timer: number;
     async function poll() {
       try {
-        const next = await api<Result | { unchanged: true }>(undefined, "?since=" + remoteRevision.current);
+        const started = Date.now();
+        const next = await api<Result | { unchanged: true; serverNow?: number }>(undefined, "?since=" + remoteRevision.current);
+        if (active) clock.current = sampleClock(clock.current, next.serverNow, started);
         if (active && "studio" in next) receive(next);
       } catch (error) {
         if (active && error instanceof ApiError && error.status === 401) { setAccessClosed(true); setStudio(null); }
@@ -142,7 +157,9 @@ export function Director({ hosted }: { hosted: boolean }) {
 
   const act = useCallback(async (command: Command) => {
     if (hosted) {
+      const started = Date.now();
       const response = await api<Result>({ ...command, campaignGuard: campaignId });
+      clock.current = sampleClock(clock.current, response.serverNow, started);
       receive(response);
       return response.studio;
     }
@@ -151,6 +168,8 @@ export function Director({ hosted }: { hosted: boolean }) {
     if (old.campaignId !== campaignId) throw new Error("A campanha foi alterada.");
     const next = structuredClone(old);
     switch (command.action) {
+      case "cinematic-save": case "cinematic-remove": case "cinematic-prepare": case "cinematic-control":
+        changeCinematic(next, command as CinematicCommand); break;
       case "campaign-create": case "campaign-select": case "campaign-edit": case "campaign-copy": case "campaign-delete": case "campaign-transition":
         changeCampaign(next, command as CampaignCommand); break;
       case "music-add": case "music-attach": case "music-edit": case "music-remove": case "music-move": case "music-mix": case "music-list": case "music-list-remove":
@@ -254,6 +273,7 @@ export function Director({ hosted }: { hosted: boolean }) {
 
   const tabletopHidden = studio?.session?.tabletopHidden ?? false;
   useEffect(() => {
+    if (privateCinematic) { void unpublishCapture().catch(() => undefined); return; }
     if (!room || !localCapture || tabletopHidden || !studio?.session?.capture) return;
     const connect = () => {
       if (room.state === ConnectionState.Connected) void publishCapture(localCapture, room).catch(reason => notify(message(reason), true));
@@ -262,7 +282,7 @@ export function Director({ hosted }: { hosted: boolean }) {
     room.on(RoomEvent.Connected, connect);
     room.on(RoomEvent.Reconnected, connect);
     return () => { room.off(RoomEvent.Connected, connect); room.off(RoomEvent.Reconnected, connect); };
-  }, [localCapture, notify, publishCapture, room, studio?.session?.capture, tabletopHidden]);
+  }, [localCapture, notify, privateCinematic, publishCapture, room, studio?.session?.capture, tabletopHidden, unpublishCapture]);
   useEffect(() => () => {
     displayStream.current?.getTracks().forEach(track => track.stop());
     displayStream.current = null;
@@ -325,7 +345,8 @@ export function Director({ hosted }: { hosted: boolean }) {
         return;
       }
       if (!navigator.mediaDevices?.getDisplayMedia) throw new Error("O navegador não oferece compartilhamento de aba neste endereço.");
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const displayOptions = { video: true, audio: false, selfBrowserSurface: "exclude" };
+      const stream = await navigator.mediaDevices.getDisplayMedia(displayOptions);
       displayStream.current = stream;
       stream.getVideoTracks()[0]?.addEventListener("ended", () => {
         if (displayStream.current !== stream) return;
@@ -585,6 +606,22 @@ export function Director({ hosted }: { hosted: boolean }) {
           </div>
         </section>}
       </>}
+      <CinematicsDesk key={campaignId} visible={page === "cinematics" && !editor} hosted={hosted} studio={studio} room={room}
+        assets={assets} now={now} act={act} notify={notify} music={music} playSceneMusic={music.play}
+        selectDirection={() => navigate("direction")}
+        privatePreviewAllowed={!localCapture || localCapture.getVideoTracks()[0]?.getSettings().displaySurface === "browser"}
+        beforeLive={async () => {
+          const wasPublished = !!publishedCapture.current;
+          await unpublishCapture();
+          return () => {
+            if (wasPublished && room && localCapture) void publishCapture(localCapture, room).catch(reason => notify(message(reason), true));
+          };
+        }}
+        renderStage={(playback, scene) => {
+          const backdrop = scene ? { ...stage, overlay: scene, capture: null, visualTransition: undefined }
+            : cinematicBackdrop(stage, playback);
+          return backdrop && <div className="cinema-backdrop" aria-hidden="true"><LiveStage stage={backdrop} room={room} assets={assets} /></div>;
+        }} />
     </main>
     <RoomAudio room={room} volumes={volumes} volume={volume} />
     {media.error && <div className="media-error" role="alert">{t(media.error)}<button className="btn" onClick={media.retry}>{t("Reconectar")}</button></div>}

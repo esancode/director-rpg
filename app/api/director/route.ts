@@ -5,12 +5,15 @@ import { campaignCommands, changeCampaign } from "@/lib/campaigns";
 import { musicCommand, updateMusic } from "@/lib/music-model";
 import { inviteRole as validInvite } from "@/lib/invites";
 import { directorLimits, inviteIsValid } from "@/lib/policy";
+import { cinematicCommands } from "@/lib/cinematics";
+import { changeCinematic } from "@/lib/cinematic-state";
 import { clearMasterAccess, ensureRoom, errorResponse, fail, freshSecret, grantMasterAccess, guestCookie, hash, limitRequest, liveConfigured, masterStudioRow, mediaToken, owner, readJson, requestAddress, requireOrigin, roomService, secretPattern, sessionIsActive, signalStage, studioRow, updateStudio, uuidPattern } from "@/lib/server";
 
 const privateResponse = { headers: { "Cache-Control": "private, no-store" } };
 const actionSchema = z.discriminatedUnion("action", [
   ...musicCommand,
   ...campaignCommands,
+  ...cinematicCommands,
   z.object({ action: z.literal("masterAccess"), key: z.string().length(43) }),
   z.object({ action: z.literal("closeMasterAccess") }),
   z.object({ action: z.literal("campaign"), name: z.string().trim().min(1).max(100) }),
@@ -53,16 +56,16 @@ export async function GET(req: Request) {
     const since = params.get("since");
     if (!session) {
       const row = await masterStudioRow();
-      if (since === String(row.revision)) return Response.json({ unchanged: true }, privateResponse);
-      return Response.json({ studio: row.state, revision: row.revision, live: liveConfigured() }, privateResponse);
+      if (since === String(row.revision)) return Response.json({ unchanged: true, serverNow: Date.now() }, privateResponse);
+      return Response.json({ studio: row.state, revision: row.revision, live: liveConfigured(), serverNow: Date.now() }, privateResponse);
     }
     const current = await guest(session, params.get("invite") ?? "");
-    if (since === String(current.revision)) return Response.json({ unchanged: true }, privateResponse);
+    if (since === String(current.revision)) return Response.json({ unchanged: true, serverNow: Date.now() }, privateResponse);
     const status = current.role.role === "spectator" ? "approved" : current.request?.state ?? "new";
     const slot = current.role.role === "player" ? current.role.slot : undefined;
     const slotName = current.state.slots.find(s => s.id === slot)?.name;
     const stage = status === "approved" ? stageOf(current.state, true) : undefined;
-    return Response.json({ status, stage, slotName, campaign: current.state.campaign, role: current.role.role, revision: current.revision }, privateResponse);
+    return Response.json({ status, stage, slotName, campaign: current.state.campaign, role: current.role.role, revision: current.revision, serverNow: Date.now() }, privateResponse);
   } catch (error) { return errorResponse(error); }
 }
 
@@ -179,6 +182,11 @@ export async function POST(req: Request) {
         fail(409, "A campanha foi alterada. Abra novamente a operação.");
       }
       switch (command.action) {
+        case "cinematic-save": case "cinematic-remove": case "cinematic-prepare": case "cinematic-control":
+          if ("session" in command && (!state.session || !sessionIsActive(state.session))) fail(409, "A sessão expirou. Inicie outra.");
+          try { changeCinematic(state, command); }
+          catch (error) { fail(409, error instanceof Error ? error.message : "Cinematic indisponível."); }
+          break;
         case "campaign-create": case "campaign-select": case "campaign-edit": case "campaign-copy": case "campaign-delete": case "campaign-transition": {
           try {
             const room = changeCampaign(state, command);
@@ -305,7 +313,7 @@ export async function POST(req: Request) {
       } catch { console.warn("[director] Encerramento remoto indisponível."); }
     }
     if (studio.session && command.action !== "start" && !command.action.startsWith("music-")) await signalStage(studio.session.id, revision);
-    return Response.json({ studio, revision });
+    return Response.json({ studio, revision, serverNow: Date.now() }, privateResponse);
   } catch (error) { return errorResponse(error); }
 }
 

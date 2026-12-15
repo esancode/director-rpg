@@ -4,6 +4,14 @@ O estúdio local roda com `npm run dev` e não exige conta nem infraestrutura ex
 
 O [guia de SEO e indexação](seo.md) cobre o domínio canônico, a migração de URLs e a verificação do site nas ferramentas de pesquisa.
 
+## Cinematics
+
+Aplique [202612140001_cinematics.sql](../supabase/migrations/202612140001_cinematics.sql) após a migração da beta, antes de publicar uma atualização com Cinematics. A migração cria o bucket privado `director-video` e inclui vídeos na cota compartilhada de arquivos. A funcionalidade local usa IndexedDB e funciona sem essa migração.
+
+O limite por vídeo é de 50 MB. Ajuste o limite global do Supabase Storage para permitir o tamanho escolhido. O navegador precisa conseguir decodificar a combinação de contêiner e codec. Prefira MP4 com H.264 ou WebM com VP8/VP9 e teste os dispositivos da mesa antes de usar. O aplicativo preserva o arquivo original e o Storage envia os bytes aos convidados por URLs assinadas. O consumo de tráfego cresce com o número de pessoas assistindo. Excluir uma cinematic remove sua configuração da campanha. Os arquivos permanecem disponíveis para outras cinematics que usem a mesma mídia.
+
+Os comandos ao vivo usam o estado revisado da sessão. O LiveKit envia avisos de atualização e de prontidão. O player combina timestamp do servidor, relógio estimado e correção local de desvio. Vozes continuam no LiveKit e a trilha de fundo da mesa usa o mixer existente. Vídeo e trilha vinculada são sincronizados no browser de cada convidado. As URLs assinadas expiram após 15 minutos e o aplicativo só emite novas URLs para a mídia preparada ou ativa com um convite válido.
+
 ## Serviços gerenciados
 
 1. Crie o seu projeto no Supabase. No SQL Editor, aplique primeiro [schema.sql](../supabase/schema.sql) em um projeto vazio e depois [public_beta.sql](../supabase/migrations/202612120001_public_beta.sql). Em instalações existentes, faça backup e aplique apenas a migração nova. Ela não move campanhas nem objetos entre contas.

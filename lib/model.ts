@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { MusicLibrary } from "./music-model";
 import { publicHttps } from "./policy.ts";
+import type { Cinematic, PublicCinematicPlayback, SessionCinematic } from "./cinematics.ts";
 
 export const id = () => globalThis.crypto.randomUUID();
 export const kindNames = { camera: "Câmera", tabletop: "Tabletop", image: "Imagem", text: "Texto" } as const;
@@ -56,11 +57,13 @@ export type Session = {
   tabletopHidden?: boolean;
   inviteExpiry?: Record<string, number>;
   spectatorSeats?: Record<string, number>;
+  cinematic?: SessionCinematic;
 };
 export type CampaignData = {
   campaign: string; overlays: Overlay[]; active: string | null; slots: Slot[];
   music?: MusicLibrary;
   description?: string; emblem?: string; transition?: Transition;
+  cinematics?: Cinematic[];
 };
 export type Campaign = CampaignData & { id: string };
 export type VisualTransition = Transition & { from: Overlay; to: string; startsAt: number };
@@ -73,6 +76,7 @@ export type PublicStage = {
   overlay: Overlay | null; participants: Record<string, string>; capture: string | null;
   cameraMirrors?: Record<string, boolean>;
   tabletopHidden?: boolean; visualTransition?: VisualTransition;
+  cinematic?: PublicCinematicPlayback;
 };
 
 export function makeLayer(kind: Kind, rect: Rect, slot?: string): Layer {
@@ -133,8 +137,8 @@ export function prepareStudio(studio: Studio, t = unchangedName): Studio {
 }
 
 export function activeCampaign(studio: Studio): Campaign {
-  const { campaign, overlays, active, slots, music, description, emblem, transition } = studio;
-  return { id: studio.campaignId ?? defaultCampaignId, campaign, overlays, active, slots, music, description, emblem, transition };
+  const { campaign, overlays, active, slots, music, description, emblem, transition, cinematics } = studio;
+  return { id: studio.campaignId ?? defaultCampaignId, campaign, overlays, active, slots, music, description, emblem, transition, cinematics };
 }
 
 export function campaignList(studio: Studio) {
@@ -176,7 +180,17 @@ export function stageOf(studio: Studio, audience = false): PublicStage {
     visualTransition: visualTransition ? { ...visualTransition, from: sanitize(visualTransition.from) } : undefined,
     participants: Object.fromEntries(approved.map(r => [r.slot, r.id])),
     cameraMirrors,
+    cinematic: studio.session?.cinematic?.playback,
   };
+}
+
+export function cinematicBackdrop(stage: PublicStage, playback: PublicCinematicPlayback): PublicStage | undefined {
+  if (!stage.overlay || (playback.hideOverlay && playback.hideCameras)) return undefined;
+  return { ...stage, capture: null, visualTransition: undefined, tabletopHidden: true, overlay: {
+    ...stage.overlay,
+    layers: stage.overlay.layers.filter(layer => layer.kind !== "tabletop" &&
+      (layer.kind === "camera" ? !playback.hideCameras : !playback.hideOverlay)),
+  } };
 }
 
 export function ownCameraMirrored(stage: PublicStage, identity: string): boolean {

@@ -13,6 +13,8 @@ function makeDirectorMusic(hosted: boolean) {
   let room: Room | null = null;
   let cancelRoomListener: (() => void) | undefined;
   let publication: { room: Room; track: MediaStreamTrack; task: Promise<void> } | undefined;
+  let volume = 1;
+  let attenuation = 1;
   let detached = Promise.resolve();
   function unpublish() {
     const old = publication;
@@ -55,7 +57,8 @@ function makeDirectorMusic(hosted: boolean) {
     pause: () => engine?.pause(),
     resume: () => engine?.resume(),
     stop: (fade: number) => engine?.stop(fade),
-    setVolume: (volume: number) => player().setVolume(volume),
+    setVolume: (value: number) => { volume = value; player().setVolume(volume * attenuation); },
+    setAttenuation: (value: number) => { attenuation = value; engine?.setVolume(volume * attenuation); },
     setTrack: (track: MusicTrack) => engine?.setTrack(track),
     setRoom: (next: Room | null) => {
       if (room === next) return;

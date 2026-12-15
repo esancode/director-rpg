@@ -24,7 +24,7 @@ function select(studio: Studio, target: Campaign, others: Campaign[], confirmati
   const { id, ...data } = target;
   const shape = activeCampaign({ ...data, campaignId: id, session: null });
   Object.assign(studio, { campaign: shape.campaign, overlays: shape.overlays, active: shape.active, slots: shape.slots,
-    music: shape.music, description: shape.description, emblem: shape.emblem, transition: shape.transition,
+    music: shape.music, description: shape.description, emblem: shape.emblem, transition: shape.transition, cinematics: shape.cinematics,
     campaignId: id, campaigns: others, session: null, visualTransition: undefined });
   return room;
 }
@@ -73,5 +73,6 @@ export function changeCampaign(studio: Studio, command: CampaignCommand) {
 }
 
 export function usesMusicAsset(studio: Studio, asset: string) {
-  return campaignList(studio).some(campaign => campaign.music?.tracks.some(track => track.asset === asset));
+  return campaignList(studio).some(campaign => campaign.music?.tracks.some(track => track.asset === asset) ||
+    campaign.cinematics?.some(item => item.musicAssetId === asset));
 }

@@ -45,3 +45,16 @@ export function validAudioHeader(bytes: Uint8Array, extension: string) {
   if (extension === "ogg") return text(0, 4) === "OggS" && bytes[4] === 0;
   return extension === "mp3" && (text(0, 3) === "ID3" || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0));
 }
+
+export function validVideoHeader(bytes: Uint8Array, extension: string) {
+  if (bytes.length < 16) return false;
+  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (extension === "mp4") return data.getUint32(4) === 0x66747970 && data.getUint32(0) >= 16;
+  // WebM is an EBML document with a WebM DocType.
+  if (extension !== "webm" || data.getUint32(0) !== 0x1a45dfa3) return false;
+  for (let i = 4; i + 7 <= bytes.length; i++) {
+    if (bytes[i] === 0x42 && bytes[i + 1] === 0x82 && bytes[i + 2] === 0x84 &&
+      data.getUint32(i + 3) === 0x7765626d) return true;
+  }
+  return false;
+}

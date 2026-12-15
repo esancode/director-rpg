@@ -139,6 +139,7 @@ function assetOperation<T>(mode: IDBTransactionMode, operation: (store: IDBObjec
 export async function restoreAssets(studio: Studio) {
   const assets = new Set(campaignList(studio).flatMap(campaign => [
     ...campaign.overlays.flatMap(overlay => [...assetNames(overlay)]), ...(campaign.emblem ? [campaign.emblem] : []),
+    ...campaign.cinematics?.flatMap(item => item.thumbnailAssetId ? [item.thumbnailAssetId] : []) ?? [],
   ]));
   await Promise.all([...assets].filter(name => !localUrls.has(name)).map(async name => {
     const file = await assetOperation<Blob | undefined>("readonly", store => store.get(name));

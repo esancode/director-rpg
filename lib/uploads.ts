@@ -2,9 +2,10 @@ import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { directorLimits } from "./policy";
 import { db, fail, limitRequest } from "./server";
-import { validAudioHeader, validImageHeader } from "./upload-format";
+import { validAudioHeader, validImageHeader, validVideoHeader } from "./upload-format";
+import { videoBucket, videoMaxBytes } from "./cinematics";
 
-type Bucket = "director-assets" | "director-music";
+type Bucket = "director-assets" | "director-music" | typeof videoBucket;
 type Ticket = { id: string; owner: string; bucket: Bucket; name: string; max_bytes: number; expires_at: string };
 const temporary = (ticket: Pick<Ticket, "id" | "owner" | "name">) => `${ticket.owner}/pending/${ticket.id}/${ticket.name}`;
 
@@ -19,7 +20,7 @@ export async function reserveUpload(owner: string, bucket: Bucket, name: string,
   }
   const id = randomUUID();
   const limits = directorLimits();
-  const max = bucket === "director-assets" ? limits.imageBytes : limits.musicBytes;
+  const max = bucket === "director-assets" ? limits.imageBytes : bucket === videoBucket ? videoMaxBytes : limits.musicBytes;
   if (bytes > max) return fail(413, "O arquivo excede o tamanho permitido nesta instalação.");
   const reserved = await client.rpc("director_reserve_upload", {
     p_id: id, p_owner: owner, p_bucket: bucket, p_name: name, p_bytes: bytes, p_quota: limits.storageBytes,
@@ -38,12 +39,13 @@ async function validate(response: Response, ticket: Ticket) {
   if (!response.ok || !response.body) return fail(422, "O arquivo ainda não chegou ao armazenamento.");
   const extension = ticket.name.split(".").at(-1) ?? "";
   const image = ticket.bucket === "director-assets";
+  const video = ticket.bucket === videoBucket;
   const contentType = response.headers.get("content-type")?.split(";")[0].trim();
-  const allowed = image ? [extension === "jpg" ? "image/jpeg" : "image/" + extension]
+  const allowed = image ? [extension === "jpg" ? "image/jpeg" : "image/" + extension] : video ? ["video/" + extension]
     : extension === "wav" ? ["audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave"]
       : extension === "ogg" ? ["audio/ogg", "application/ogg"] : ["audio/mpeg", "audio/mp3"];
   const reader = response.body.getReader();
-  const prefix = new Uint8Array(image ? Math.min(524288, ticket.max_bytes) : 12);
+  const prefix = new Uint8Array(image ? Math.min(524288, ticket.max_bytes) : video ? Math.min(4096, ticket.max_bytes) : 12);
   const digest = image ? undefined : createHash("sha256");
   let size = 0;
   try {
@@ -58,8 +60,9 @@ async function validate(response: Response, ticket: Ticket) {
     }
     const header = prefix.subarray(0, Math.min(prefix.length, size));
     if (image ? !validImageHeader(header, extension)
-      : !validAudioHeader(header, extension) || digest?.digest("hex") !== ticket.name.split(".")[0]) {
-      return fail(415, image ? "Imagem inválida ou com dimensões acima do limite." : "O conteúdo do áudio não corresponde ao arquivo informado.");
+      : !(video ? validVideoHeader(header, extension) : validAudioHeader(header, extension)) || digest?.digest("hex") !== ticket.name.split(".")[0]) {
+      return fail(415, image ? "Imagem inválida ou com dimensões acima do limite." :
+        video ? "Vídeo inválido ou incompatível." : "O conteúdo do áudio não corresponde ao arquivo informado.");
     }
   } finally { await reader.cancel().catch(() => undefined); }
 }
@@ -82,7 +85,7 @@ export async function finishUpload(owner: string, bucket: Bucket, id: string, si
     const finalPath = owner + "/" + ticket.name;
     const moved = await storage.move(path, finalPath);
     if (moved.error) {
-      if (bucket !== "director-music" || !(await storage.info(finalPath)).data) throw moved.error;
+      if (bucket === "director-assets" || !(await storage.info(finalPath)).data) throw moved.error;
       const deleted = await storage.remove([path]);
       if (deleted.error) throw deleted.error;
     }

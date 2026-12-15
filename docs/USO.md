@@ -1,5 +1,17 @@
 # Guia do mestre
 
+## Cinematics
+
+1. Abra **Cinematics → Criar cinematic**. Importe um MP4 ou WebM de até 50 MB e até 60 minutos. O próprio navegador decodifica o vídeo e gera a miniatura. Vídeos mudos funcionam e você pode trocar a miniatura.
+2. Em **Configurações**, ajuste o volume do vídeo, vincule uma faixa da campanha e escolha os fades. Em **Ao finalizar**, escolha retornar à mesa, congelar o último frame ou entrar em uma cena com a transição configurada nela.
+3. Em **Narração**, cole o texto e clique em **Distribuir trechos**. A sugestão usa a pontuação e o número de palavras. Ajuste as marcações na timeline ou escolha **Sincronizar narrando**. Depois da contagem regressiva, pressione **Espaço** para marcar cada trecho. **Backspace** desfaz a marcação, **Enter** controla o vídeo e **Esc** sai do ensaio. Para refazer apenas um intervalo, selecione o primeiro trecho e indique até onde deseja marcar.
+4. Adicione pausas dramáticas pela posição atual do vídeo. Durante a reprodução, a pausa congela o quadro e mantém a voz disponível. Escolha se a trilha vinculada continua ou pausa. Use **Espaço** para retomar.
+5. Use **Ensaiar** para praticar sem interferir na sessão. **Vista do jogador** esconde o teleprompter na prévia local. Em sessão, clique em **Pré-carregar**, confira quantos dispositivos estão prontos e use **Reproduzir para a mesa**. Se alguém ainda estiver carregando, o estúdio pede confirmação para iniciar.
+
+O mestre pode usar as setas para avançar e voltar cinco segundos, **N** para alternar o teleprompter, **M** para a trilha, **F** para tela cheia e **Esc** para sair da tela cheia ou encerrar. Se o navegador bloquear som ou tela cheia, o convidado pode ativá-los na apresentação.
+
+O roteiro, as instruções e as pausas futuras ficam na campanha privada. Os convidados autorizados recebem a mídia da reprodução atual e o estado do player. A publicação de captura de tabletop é suspensa durante a apresentação ao vivo. Para editar ou ensaiar com uma captura ativa, compartilhe uma aba externa do mapa.
+
 ## Primeiros passos
 
 Entre no estúdio com sua conta ou abra a demonstração local para testar o editor. A campanha exemplo tem os overlays Principal, Protagonista e Investigação. Em **Campanha → Nova campanha**, crie uma composição do zero. Se quiser remover o exemplo, crie outra campanha primeiro e depois use **Gerenciar campanhas**.

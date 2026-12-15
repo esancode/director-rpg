@@ -5,7 +5,9 @@ import { Brand } from "@/components/brand";
 import { ConnectionState, RoomEvent } from "livekit-client";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError, fullscreen, message, type MediaTicket } from "@/lib/client";
-import { ownCameraMirrored, type PublicStage } from "@/lib/model";
+import { cinematicBackdrop, ownCameraMirrored, type PublicStage } from "@/lib/model";
+import { sampleClock, type ClockSample } from "@/lib/cinematic-clock";
+import { CinematicAudience } from "./cinematic-audience";
 import { CameraMirrorButton, captureError, DevicesPanel, RoomAudio, TrackVideo, useCameraMirror, useMedia, Volume, type Devices, type InputKind } from "./media";
 import { LiveStage } from "./stage";
 import { LanguagePicker, useTranslation } from "@/components/language";
@@ -17,6 +19,7 @@ type Guest = {
   role: "player" | "spectator";
   slotName?: string;
   revision: number;
+  serverNow?: number;
 };
 
 export function Audience({ session, invite }: { session: string; invite: string }) {
@@ -35,9 +38,13 @@ export function Audience({ session, invite }: { session: string; invite: string 
   const [terminal, setTerminal] = useState(false);
   const [left, setLeft] = useState(false);
   const latest = useRef(-1);
+  const clock = useRef<ClockSample | undefined>(undefined);
+  const now = useCallback(() => Date.now() + (clock.current?.offset ?? 0), []);
   const query = "?session=" + encodeURIComponent(session) + "&invite=" + encodeURIComponent(invite);
   const refresh = useCallback(async () => {
+    const started = Date.now();
     const state = await api<Guest>(undefined, query);
+    clock.current = sampleClock(clock.current, state.serverNow, started);
     if (state.revision >= latest.current) { latest.current = state.revision; setGuest(state); }
     setError("");
   }, [query]);
@@ -47,7 +54,9 @@ export function Audience({ session, invite }: { session: string; invite: string 
     let timer: number;
     async function poll() {
       try {
-        const state = await api<Guest | { unchanged: true }>(undefined, query + "&since=" + latest.current);
+        const started = Date.now();
+        const state = await api<Guest | { unchanged: true; serverNow?: number }>(undefined, query + "&since=" + latest.current);
+        if (alive) clock.current = sampleClock(clock.current, state.serverNow, started);
         if (alive && "unchanged" in state) setError("");
         else if (alive && "revision" in state && state.revision >= latest.current) {
           latest.current = state.revision; setGuest(state); setError("");
@@ -80,7 +89,7 @@ export function Audience({ session, invite }: { session: string; invite: string 
       setLeft(true);
     }
   }
-  if (!left && guest?.status === "approved" && guest.stage) return <GuestStage guest={guest} session={session} query={query} devices={devices} setDevices={setDevices} ticket={ticket} leave={leave} refresh={refresh} syncError={error}
+  if (!left && guest?.status === "approved" && guest.stage) return <GuestStage guest={guest} session={session} query={query} devices={devices} setDevices={setDevices} ticket={ticket} leave={leave} refresh={refresh} syncError={error} now={now}
     saveMirror={async mirrored => { await api({ action: "guestCameraMirror", session, invite, mirrored }); await refresh(); }} />;
 
   return <main className="access-shell"><section className="access-card panel">
@@ -230,10 +239,11 @@ function Lobby({ slot, onApply, devices, setDevices }: { slot?: string; onApply:
   </form>;
 }
 
-function GuestStage({ guest, session, query, devices, setDevices, ticket, leave, refresh, syncError, saveMirror }: {
+function GuestStage({ guest, session, query, devices, setDevices, ticket, leave, refresh, syncError, saveMirror, now }: {
   guest: Guest; session: string; query: string; devices: Devices; ticket: () => Promise<MediaTicket>; leave: () => Promise<void>;
   setDevices: (devices: Devices) => void; refresh: () => Promise<void>; syncError: string;
   saveMirror: (mirrored: boolean) => Promise<void>;
+  now: () => number;
 }) {
   const t = useTranslation();
   const hostless = guest.role === "spectator";
@@ -243,6 +253,7 @@ function GuestStage({ guest, session, query, devices, setDevices, ticket, leave,
   const [volume, setVolume] = useState(1);
   const [musicVolume, setMusicVolume] = useState(1);
   const [muteMusic, setMuteMusic] = useState(false);
+  const [cinemaShowing, setCinemaShowing] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const hideTimer = useRef<number | undefined>(undefined);
@@ -275,7 +286,9 @@ function GuestStage({ guest, session, query, devices, setDevices, ticket, leave,
       if (topic === "director-stage") void refresh().catch(() => undefined);
     };
     room.on(RoomEvent.DataReceived, sync);
-    return () => { room.off(RoomEvent.DataReceived, sync); };
+    const connected = () => { void refresh().catch(() => undefined); };
+    room.on(RoomEvent.Reconnected, connected);
+    return () => { room.off(RoomEvent.DataReceived, sync); room.off(RoomEvent.Reconnected, connected); };
   }, [room, refresh]);
   function run(task: () => Promise<unknown>, kind?: InputKind) {
     setError("");
@@ -283,8 +296,14 @@ function GuestStage({ guest, session, query, devices, setDevices, ticket, leave,
     void task().catch(reason => setError(kind ? captureError(kind, reason) : message(reason)));
   }
   const overlay = guest.stage?.overlay;
-  return <main ref={frame} className="audience-stage" onPointerMove={wake} onPointerDown={wake} onKeyDown={wake} style={{ "--stage-ratio": overlay ? overlay.width / overlay.height : 16 / 9 } as React.CSSProperties}>
+  const cinematic = stage.cinematic;
+  const backdrop = cinematic && cinematicBackdrop(stage, cinematic);
+  return <main ref={frame} className={"audience-stage" + (cinemaShowing ? " cinema-showing" : "")} onPointerMove={wake} onPointerDown={wake} onKeyDown={wake} style={{ "--stage-ratio": overlay ? overlay.width / overlay.height : 16 / 9 } as React.CSSProperties}>
     <LiveStage stage={stage} room={room} assets={name => "/api/assets" + query + "&name=" + encodeURIComponent(name)} />
+    {cinematic && <CinematicAudience key={cinematic.playbackId} playback={cinematic} query={query} room={room} now={now}
+      voice={volume} music={muteMusic ? 0 : musicVolume} onShowing={setCinemaShowing}
+      background={backdrop && <div className="cinema-backdrop"><LiveStage stage={backdrop} room={room}
+        assets={name => "/api/assets" + query + "&name=" + encodeURIComponent(name)} /></div>} />}
     <RoomAudio room={room} volume={volume} musicVolume={muteMusic ? 0 : musicVolume} />
     {ready && !hostless && (local?.isCameraEnabled || local?.isMicrophoneEnabled) &&
       <span className="guest-broadcasting" role="status">{local.isCameraEnabled && local.isMicrophoneEnabled
