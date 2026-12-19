@@ -55,6 +55,7 @@ function makeDirectorMusic(hosted: boolean) {
     playback,
     play: (track: MusicTrack, fade: number) => player().play(track, fade, publish),
     pause: () => engine?.pause(),
+    seek: (seconds: number) => engine?.seek(seconds),
     resume: () => engine?.resume(),
     stop: (fade: number) => engine?.stop(fade),
     setVolume: (value: number) => { volume = value; player().setVolume(volume * attenuation); },

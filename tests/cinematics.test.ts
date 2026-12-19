@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { changeCinematic } from "../lib/cinematic-state.ts";
 import { sampleClock } from "../lib/cinematic-clock.ts";
 import { cinematicMusicElapsed, cinematicMusicPosition, cinematicPosition, cinematicSchema, controlCinematic, cueAt,
-  distributeNarration, dramaticPause, publicCinematic, validNarration, type Cinematic, type CinematicControl } from "../lib/cinematics.ts";
+  distributeNarration, dramaticPause, loopPosition, publicCinematic, validNarration, type Cinematic, type CinematicControl } from "../lib/cinematics.ts";
+import { changeWaiting, publicWaiting } from "../lib/intermission.ts";
 import { changeCampaign, usesMusicAsset } from "../lib/campaigns.ts";
 import { newStudio, stageOf } from "../lib/model.ts";
 import { validVideoHeader } from "../lib/upload-format.ts";
@@ -22,6 +23,40 @@ const initial: Cinematic = {
 };
 const command = (control: CinematicControl["control"], revision: number, positionMs?: number): CinematicControl =>
   ({ action: "cinematic-control", control, revision, positionMs, playbackId, session: sessionId });
+
+test("pausa congela a cinematic em curso e mantém a configuração privada da campanha", () => {
+  const studio = newStudio();
+  studio.session = { id: sessionId, startedAt: 1, slots: {}, spectator: null, requests: [], capture: null };
+  changeCinematic(studio, { action: "cinematic-save", cinematic: initial });
+  changeCinematic(studio, { action: "cinematic-prepare", session: sessionId, id: initial.id, playbackId }, 1_000);
+  changeCinematic(studio, command("start", 0), 2_000);
+  changeWaiting(studio, { action: "waiting-settings", screen: { media: { kind: "video", asset: videoAssetId }, music: { asset: musicAssetId, volume: .7 } } });
+  changeWaiting(studio, { action: "waiting-toggle", session: sessionId, paused: true }, 5_550);
+  assert.equal(studio.session.cinematic?.playback.status, "paused");
+  assert.equal(studio.session.cinematic?.playback.positionMs, 3_000);
+  assert.deepEqual(publicWaiting(studio.session.waiting), {
+    media: { kind: "video", asset: videoAssetId }, music: { asset: musicAssetId, volume: .7 }, startedAt: 5_550,
+  });
+  assert.equal(stageOf(studio, true).waiting, undefined);
+  assert.throws(() => changeCinematic(studio, command("resume", 2)), /Retome a campanha/);
+  changeWaiting(studio, { action: "waiting-settings", screen: { music: null } });
+  assert.equal(studio.session.waiting?.music?.asset, musicAssetId);
+  changeWaiting(studio, { action: "waiting-toggle", session: sessionId, paused: false }, 9_000);
+  assert.equal(studio.session.waiting, undefined);
+  assert.equal(studio.session.cinematic?.playback.status, "playing");
+  assert.equal(cinematicPosition(studio.session.cinematic!.playback, 9_550), 3_000);
+});
+
+test("repetição da música da cinematic preserva posição e relógio do vídeo", () => {
+  const prepared = publicCinematic(initial, playbackId, 1000);
+  const playing = controlCinematic(prepared, command("start", 0), 2_000)!;
+  const repeated = controlCinematic(playing, command("loop-music", 1), 20_000)!;
+  assert.equal(repeated.musicLoop, true);
+  assert.equal(cinematicPosition(repeated, 20_000), cinematicPosition(playing, 20_000));
+  assert.equal(loopPosition(26, 10), 6);
+  assert.equal(loopPosition(20, 10), 0);
+  assert.equal(controlCinematic(repeated, command("loop-music", 2), 21_000)?.musicLoop, false);
+});
 
 test("o roteiro persiste na campanha e jamais entra no estado distribuído", () => {
   const studio = newStudio();

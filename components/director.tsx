@@ -3,7 +3,7 @@
 import {
   Aperture, Camera, CameraOff, ChevronDown, CircleDot, Clapperboard, Crop, Eye, EyeOff,
   ImageIcon, Link2, Maximize, Mic, MicOff, Monitor, MoreHorizontal, Music2, Plus, Radio,
-  Settings, Upload, X, Film,
+  Settings, Upload, X, Film, Pause, Play,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -18,6 +18,8 @@ import { changeCinematic } from "@/lib/cinematic-state";
 import type { CinematicCommand } from "@/lib/cinematics";
 import { sampleClock, type ClockSample } from "@/lib/cinematic-clock";
 import { CinematicsDesk } from "./cinematics-desk";
+import { WaitingSettings } from "./waiting-settings";
+import { changeWaiting, type WaitingCommand } from "@/lib/intermission";
 import { changeCampaign, type CampaignCommand } from "@/lib/campaigns";
 import { emptyMusic, updateMusic, type MusicCommand } from "@/lib/music-model";
 import { CameraMirrorButton, captureError, DevicesPanel, getParticipant, ParticipantSignal, RoomAudio, useCameraMirror, useMedia, Volume, type InputKind } from "./media";
@@ -168,6 +170,8 @@ export function Director({ hosted }: { hosted: boolean }) {
     if (old.campaignId !== campaignId) throw new Error("A campanha foi alterada.");
     const next = structuredClone(old);
     switch (command.action) {
+      case "waiting-settings": case "waiting-toggle":
+        changeWaiting(next, command as WaitingCommand); break;
       case "cinematic-save": case "cinematic-remove": case "cinematic-prepare": case "cinematic-control":
         changeCinematic(next, command as CinematicCommand); break;
       case "campaign-create": case "campaign-select": case "campaign-edit": case "campaign-copy": case "campaign-delete": case "campaign-transition":
@@ -422,6 +426,17 @@ export function Director({ hosted }: { hosted: boolean }) {
 
   const overlay = stage.overlay;
   const session = studio.session;
+  const waiting = !!session?.waiting;
+  function toggleWaiting() {
+    if (!session || busy) return;
+    run(async () => {
+      setBusy(true);
+      try {
+        if (!waiting && document.fullscreenElement?.classList.contains("cinema-session")) await document.exitFullscreen();
+        await act({ action: "waiting-toggle", session: session!.id, paused: !waiting });
+      } finally { setBusy(false); }
+    });
+  }
   const approved = session?.requests.filter(r => r.state === "approved") ?? [];
   const pending = session?.requests.filter(r => r.state === "pending") ?? [];
   const cameras = overlay?.layers.filter(layer => layer.kind === "camera" && layer.visible) ?? [];
@@ -458,7 +473,8 @@ export function Director({ hosted }: { hosted: boolean }) {
       <Brand showVersion />
       <CampaignPicker studio={studio} assets={assets} hosted={hosted} disabled={!!editor || importing || captureBusy || busy}
         onChange={act} onSelect={() => { setCampaignName(null); navigate("direction"); }} />
-      <div className={"session-status " + (session ? "is-live" : "")}><span><CircleDot size={16} />{session ? (hosted ? t("Ao vivo") : t("Sessão local")) : t("Em espera")}</span><Clock start={session?.startedAt} /></div>
+      <div className={"session-status " + (waiting ? "is-waiting" : session ? "is-live" : "")}><span role="status"><CircleDot size={16} />
+        {waiting ? t("Campanha em pausa") : session ? (hosted ? t("Ao vivo") : t("Sessão local")) : t("Em espera")}</span><Clock start={session?.startedAt} /></div>
       <div className="top-actions">
         <button className="btn master-media" title={t("Mídia do mestre")}
           aria-label={t("Mídia do mestre") + (local?.isCameraEnabled || local?.isMicrophoneEnabled ? t(", transmitindo") : "")}
@@ -467,6 +483,9 @@ export function Director({ hosted }: { hosted: boolean }) {
         <CameraMirrorButton active={mirror.active} disabled={!liveSession || room?.state !== ConnectionState.Connected || mirror.pending} onClick={mirror.toggle} />
         <button className="icon-btn optional-top" title={t("Configurações")} disabled={!!editor} onClick={() => navigate("settings")}><Settings /></button>
         <button className="icon-btn" title={t("Tela cheia")} onClick={() => run(() => fullscreen(document.documentElement))}><Maximize /></button>
+        {session && <button className={"btn waiting-toggle" + (waiting ? " primary" : "")} disabled={busy}
+          title={t(waiting ? "Retomar campanha" : "Pausar campanha")} aria-label={t(waiting ? "Retomar campanha" : "Pausar campanha")}
+          onClick={toggleWaiting}>{waiting ? <Play /> : <Pause />}<span>{t(waiting ? "Retomar campanha" : "Pausar campanha")}</span></button>}
         <button className={"btn session-button " + (session ? "stop" : "primary")} disabled={busy} onClick={() => {
           if (session) setDialog({ type: "end" });
           else run(async () => { setBusy(true); try { await act({ action: "start" }); notify("Sessão iniciada"); } finally { setBusy(false); } });
@@ -578,6 +597,8 @@ export function Director({ hosted }: { hosted: boolean }) {
         {page === "settings" && <section className="panel page-panel settings-page">
           <div className="page-head"><div><h1>{t("Configurações")}</h1><p>{t("Campanha, transmissão e acesso à sessão.")}</p></div></div>
           <div className="settings-grid">
+            <WaitingSettings key={campaignId} screen={studio.waitingScreen} tracks={library.tracks} hosted={hosted}
+              save={screen => act({ action: "waiting-settings", screen })} />
             <div className="setting-card">
               <h2>{t("Idioma da interface")}</h2>
               <p>{t("Escolha o idioma usado neste navegador.")}</p>
@@ -608,6 +629,7 @@ export function Director({ hosted }: { hosted: boolean }) {
       </>}
       <CinematicsDesk key={campaignId} visible={page === "cinematics" && !editor} hosted={hosted} studio={studio} room={room}
         assets={assets} now={now} act={act} notify={notify} music={music} playSceneMusic={music.play}
+        pauseCampaign={toggleWaiting}
         selectDirection={() => navigate("direction")}
         privatePreviewAllowed={!localCapture || localCapture.getVideoTracks()[0]?.getSettings().displaySurface === "browser"}
         beforeLive={async () => {

@@ -8,6 +8,7 @@ import { api, ApiError, fullscreen, message, type MediaTicket } from "@/lib/clie
 import { cinematicBackdrop, ownCameraMirrored, type PublicStage } from "@/lib/model";
 import { sampleClock, type ClockSample } from "@/lib/cinematic-clock";
 import { CinematicAudience } from "./cinematic-audience";
+import { WaitingView } from "./waiting-screen";
 import { CameraMirrorButton, captureError, DevicesPanel, RoomAudio, TrackVideo, useCameraMirror, useMedia, Volume, type Devices, type InputKind } from "./media";
 import { LiveStage } from "./stage";
 import { LanguagePicker, useTranslation } from "@/components/language";
@@ -111,7 +112,7 @@ const lobbyInputs = [
   { kind: "microphone", device: "audio", deviceType: "audioinput", label: "Microfone", enabled: "microphoneEnabled", Icon: Mic },
 ] as const;
 
-function Lobby({ slot, onApply, devices, setDevices }: { slot?: string; onApply: (name: string) => Promise<void>; devices: Devices; setDevices: (devices: Devices) => void }) {
+function Lobby({ slot, onApply, devices, setDevices }: { slot?: string; onApply?: (name: string) => Promise<void>; devices: Devices; setDevices: (devices: Devices) => void }) {
   const t = useTranslation();
   const [items, setItems] = useState<MediaDeviceInfo[]>([]);
   const [streams, setStreams] = useState<Partial<Record<InputKind, MediaStream>>>({});
@@ -189,6 +190,7 @@ function Lobby({ slot, onApply, devices, setDevices }: { slot?: string; onApply:
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!onApply) return;
     const name = String(new FormData(event.currentTarget).get("name")).trim();
     if (!name) { setError("Informe seu nome."); return; }
     for (const preview of Object.values(previews.current)) preview?.getTracks().forEach(track => track.stop());
@@ -202,7 +204,7 @@ function Lobby({ slot, onApply, devices, setDevices }: { slot?: string; onApply:
   }
   return <form onSubmit={submit}>
     <p className="muted">{slot ? t("Espaço de câmera · ") + slot : t("Prepare seus dispositivos")}</p>
-    <label>{t("Seu nome")}<input required maxLength={60} name="name" autoComplete="name" placeholder={t("Como você quer aparecer?")} /></label>
+    {onApply && <label>{t("Seu nome")}<input required maxLength={60} name="name" autoComplete="name" placeholder={t("Como você quer aparecer?")} /></label>}
     {lobbyInputs.map(({ kind, device, deviceType, label, enabled, Icon }) => {
       const available = items.filter(item => item.kind === deviceType && item.deviceId && item.deviceId !== "default");
       const selected = devices[device] ?? "";
@@ -228,15 +230,20 @@ function Lobby({ slot, onApply, devices, setDevices }: { slot?: string; onApply:
           ? <div className="lobby-video">{streams.camera ? <TrackVideo stream={streams.camera} style={{ transform: "scaleX(-1)" }} /> : <CameraOff size={24} />}</div>
           : <label className="meter-label">{t("Nível do microfone")}<meter min={0} max={1} ref={meter} aria-label={t("Nível do microfone")} />{streams.microphone && <small>{t("Fale para conferir o nível.")}</small>}</label>}
         {issues[kind] && <small role="alert" className="error-text">{t(issues[kind]!)}</small>}
-        <label className="lobby-check"><input type="checkbox" checked={devices[enabled] ?? false} onChange={e => setDevices({ [enabled]: e.target.checked })} />
+        {onApply && <label className="lobby-check"><input type="checkbox" checked={devices[enabled] ?? false} onChange={e => setDevices({ [enabled]: e.target.checked })} />
           {kind === "camera" ? t("Entrar com a câmera ligada") : t("Entrar com o microfone ligado")}
-        </label>
+        </label>}
       </fieldset>;
     })}
     {!streams.camera && !streams.microphone && <small className="muted">{t("Se a lista só mostrar o dispositivo padrão, faça o teste e permita o acesso para ver as outras entradas.")}</small>}
     {error && <small role="alert" className="error-text">{t(error)}</small>}
-    <button className="btn primary" disabled={sending || testing !== null}>{sending ? t("Enviando pedido…") : t("Solicitar entrada")}</button>
+    {onApply && <button className="btn primary" disabled={sending || testing !== null}>{sending ? t("Enviando pedido…") : t("Solicitar entrada")}</button>}
   </form>;
+}
+
+function PrivateDeviceTest({ initial }: { initial: Devices }) {
+  const [devices, setDevices] = useState(initial);
+  return <Lobby devices={devices} setDevices={value => setDevices(current => ({ ...current, ...value }))} />;
 }
 
 function GuestStage({ guest, session, query, devices, setDevices, ticket, leave, refresh, syncError, saveMirror, now }: {
@@ -298,13 +305,16 @@ function GuestStage({ guest, session, query, devices, setDevices, ticket, leave,
   const overlay = guest.stage?.overlay;
   const cinematic = stage.cinematic;
   const backdrop = cinematic && cinematicBackdrop(stage, cinematic);
-  return <main ref={frame} className={"audience-stage" + (cinemaShowing ? " cinema-showing" : "")} onPointerMove={wake} onPointerDown={wake} onKeyDown={wake} style={{ "--stage-ratio": overlay ? overlay.width / overlay.height : 16 / 9 } as React.CSSProperties}>
+  const waiting = guest.role === "player" ? stage.waiting : undefined;
+  return <main ref={frame} className={"audience-stage" + (cinemaShowing ? " cinema-showing" : "") + (waiting ? " waiting-showing" : "")} onPointerMove={wake} onPointerDown={wake} onKeyDown={wake} style={{ "--stage-ratio": overlay ? overlay.width / overlay.height : 16 / 9 } as React.CSSProperties}>
     <LiveStage stage={stage} room={room} assets={name => "/api/assets" + query + "&name=" + encodeURIComponent(name)} />
-    {cinematic && <CinematicAudience key={cinematic.playbackId} playback={cinematic} query={query} room={room} now={now}
+    {cinematic && !waiting && <CinematicAudience key={cinematic.playbackId} playback={cinematic} query={query} room={room} now={now}
       voice={volume} music={muteMusic ? 0 : musicVolume} onShowing={setCinemaShowing}
       background={backdrop && <div className="cinema-backdrop"><LiveStage stage={backdrop} room={room}
         assets={name => "/api/assets" + query + "&name=" + encodeURIComponent(name)} /></div>} />}
-    <RoomAudio room={room} volume={volume} musicVolume={muteMusic ? 0 : musicVolume} />
+    {waiting && <WaitingView key={waiting.startedAt} waiting={waiting} query={query} now={now} volume={muteMusic ? 0 : musicVolume}
+      deviceTest={<PrivateDeviceTest initial={devices} />} />}
+    <RoomAudio room={room} volume={volume} musicVolume={waiting || muteMusic ? 0 : musicVolume} />
     {ready && !hostless && (local?.isCameraEnabled || local?.isMicrophoneEnabled) &&
       <span className="guest-broadcasting" role="status">{local.isCameraEnabled && local.isMicrophoneEnabled
         ? t("Câmera e microfone ativos") : local.isCameraEnabled ? t("Câmera ativa") : t("Microfone ativo")}</span>}

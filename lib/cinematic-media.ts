@@ -78,7 +78,7 @@ async function inspectVideo(blob: Blob) {
   }
 }
 
-export async function importCinematicVideo(file: File, hosted: boolean) {
+export async function importCinematicVideo(file: File, hosted: boolean, saveThumbnail = true) {
   const ext = /\.(mp4|webm)$/i.exec(file.name)?.[1].toLowerCase();
   if (!ext || file.size < 1 || file.size > videoMaxBytes) throw new Error("Importe um vídeo MP4 ou WebM de até 50 MB.");
   const blob = file.slice(0, file.size, "video/" + ext);
@@ -86,7 +86,7 @@ export async function importCinematicVideo(file: File, hosted: boolean) {
   const hash = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
   const videoAssetId = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("") + "." + ext;
   await storeVideo(videoAssetId, blob, hosted);
-  const thumbnailAssetId = thumbnail ? await importImage(new File([thumbnail], "frame.webp", { type: thumbnail.type }), hosted)
+  const thumbnailAssetId = thumbnail && saveThumbnail ? await importImage(new File([thumbnail], "frame.webp", { type: thumbnail.type }), hosted)
     .then(image => image.name).catch(() => undefined) : undefined;
   return { videoAssetId, thumbnailAssetId, durationMs, name: file.name.slice(0, -(ext.length + 1)).slice(0, 100) };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Clapperboard, Copy, Download, Eye, EyeOff, Film, Maximize, Mic, Music2, Pause, Pencil, Play, Plus, SkipBack, SkipForward, Square, Trash2, VolumeX, X } from "lucide-react";
+import { Clapperboard, Clock3, Copy, Download, Eye, EyeOff, Film, Maximize, Mic, Music2, Pause, Pencil, Play, Plus, Repeat2, SkipBack, SkipForward, Square, Trash2, VolumeX, X } from "lucide-react";
 import { RoomEvent, type Room } from "livekit-client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { controlCinematic, dramaticPause, publicCinematic,
@@ -27,7 +27,7 @@ function newCinematic(name: string): Cinematic {
 }
 
 export function CinematicsDesk({ visible, hosted, studio, room, assets, now, act, notify, music, playSceneMusic, renderStage, selectDirection,
-  privatePreviewAllowed, beforeLive }: {
+  privatePreviewAllowed, beforeLive, pauseCampaign }: {
   visible: boolean; hosted: boolean; studio: Studio; room: Room | null; assets: AssetSource; now: () => number;
   act: (command: CinematicCommand) => Promise<Studio>; notify: (text: string, error?: boolean) => void; music: DirectorMusic;
   playSceneMusic: (track: MusicTrack, fade: number) => Promise<unknown>;
@@ -35,6 +35,7 @@ export function CinematicsDesk({ visible, hosted, studio, room, assets, now, act
   selectDirection: () => void;
   privatePreviewAllowed: boolean;
   beforeLive: () => Promise<() => void>;
+  pauseCampaign: () => void;
 }) {
   const t = useTranslation();
   const [search, setSearch] = useState("");
@@ -152,7 +153,7 @@ export function CinematicsDesk({ visible, hosted, studio, room, assets, now, act
         {!!library.length && !selectedItems.length && <p className="muted">{t("Nenhuma cinematic encontrada.")}</p>}
         {selectedItems.map(item => {
           const prepared = active?.id === item.id && playback?.status === "loading";
-          const canStart = !!session && (!hosted || !!room) && (!active || playback?.status === "loading");
+          const canStart = !!session && !session.waiting && (!hosted || !!room) && (!active || playback?.status === "loading");
           return <article className="cinema-library-row" key={item.id}>
             <div className="cinema-thumbnail">{item.thumbnailAssetId
               // eslint-disable-next-line @next/next/no-img-element -- signed campaign assets are already thumbnails
@@ -181,7 +182,8 @@ export function CinematicsDesk({ visible, hosted, studio, room, assets, now, act
         })}
       </section>)}
     {live && playback && <MasterCinematic key={playback.playbackId} playback={playback} item={live} hosted={hosted} now={now} move={move}
-      onReadiness={status => setHostReady(status === "ready")} notify={notify} insight={info} suspended={!!rehearsal}
+      onReadiness={status => setHostReady(status === "ready")} notify={notify} insight={info} suspended={!!rehearsal || !!session?.waiting}
+      pauseCampaign={pauseCampaign}
       background={renderStage(playback)} />}
     {rehearsal && privatePreviewAllowed && <Rehearsal key={rehearsal.id} item={rehearsal} hosted={hosted} close={() => setRehearsal(undefined)}
       scenes={studio.overlays} tracks={studio.music?.tracks ?? []} renderStage={renderStage} notify={notify} />}
@@ -220,10 +222,11 @@ function Rehearsal({ item, hosted, close, notify, scenes, tracks, renderStage }:
 }
 
 function MasterCinematic({ item, playback, hosted, now, move, notify, insight, clean = false, toggleClean,
-  onReadiness, background, suspended = false }: {
+  onReadiness, background, suspended = false, pauseCampaign }: {
   item: Cinematic; playback: PublicCinematicPlayback; hosted: boolean; now: () => number; move: Move;
   notify: (text: string, error?: boolean) => void; insight?: string; clean?: boolean; toggleClean?: () => void;
   onReadiness?: (status: MediaStatus) => void; background: ReactNode; suspended?: boolean;
+  pauseCampaign?: () => void;
 }) {
   const t = useTranslation();
   const [preferences, update] = usePrompter();
@@ -316,6 +319,10 @@ function MasterCinematic({ item, playback, hosted, now, move, notify, insight, c
               onClick={() => update({ enabled: !preferences.enabled })}>{preferences.enabled ? <Eye /> : <EyeOff />}</button>
             <button className="icon-btn" title={t("Silenciar música da cinematic")} aria-label={t("Silenciar música da cinematic")} aria-pressed={playback.musicMuted}
               disabled={!item.musicAssetId || busy} onClick={() => void action("mute")}><VolumeX /></button>
+            <button className="icon-btn" title={t("Repetir música da cinematic")} aria-label={t("Repetir música da cinematic")}
+              aria-pressed={!!playback.musicLoop} disabled={!item.musicAssetId || busy} onClick={() => void action("loop-music")}><Repeat2 /></button>
+            {pauseCampaign && <button className="icon-btn" title={t("Pausar campanha")} aria-label={t("Pausar campanha")}
+              disabled={busy} onClick={pauseCampaign}><Clock3 /></button>}
             {insight && <small>{insight}</small>}
           </>}
           <button className="icon-btn" title={t("Tela cheia")} aria-label={t("Tela cheia")} onClick={expand}><Maximize /></button>

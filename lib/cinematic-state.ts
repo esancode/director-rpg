@@ -21,6 +21,8 @@ export function changeCinematic(studio: Studio, command: CinematicCommand, now =
   }
   const session = studio.session;
   if (!session || session.id !== command.session) throw new Error("A sessão foi alterada.");
+  if (session.waiting && (command.action === "cinematic-prepare" ||
+    ["start", "resume", "seek"].includes(command.control))) throw new Error("Retome a campanha antes de reproduzir a cinematic.");
   if (command.action === "cinematic-prepare") {
     if (session.cinematic && session.cinematic.playback.status !== "loading") throw new Error("Encerre a cinematic atual primeiro.");
     const item = library.find(c => c.id === command.id);

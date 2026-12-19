@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { MusicLibrary } from "./music-model";
 import { publicHttps } from "./policy.ts";
 import type { Cinematic, PublicCinematicPlayback, SessionCinematic } from "./cinematics.ts";
+import type { PublicWaiting, SessionWaiting, WaitingScreen } from "./intermission.ts";
 
 export const id = () => globalThis.crypto.randomUUID();
 export const kindNames = { camera: "Câmera", tabletop: "Tabletop", image: "Imagem", text: "Texto" } as const;
@@ -58,12 +59,14 @@ export type Session = {
   inviteExpiry?: Record<string, number>;
   spectatorSeats?: Record<string, number>;
   cinematic?: SessionCinematic;
+  waiting?: SessionWaiting;
 };
 export type CampaignData = {
   campaign: string; overlays: Overlay[]; active: string | null; slots: Slot[];
   music?: MusicLibrary;
   description?: string; emblem?: string; transition?: Transition;
   cinematics?: Cinematic[];
+  waitingScreen?: WaitingScreen;
 };
 export type Campaign = CampaignData & { id: string };
 export type VisualTransition = Transition & { from: Overlay; to: string; startsAt: number };
@@ -77,6 +80,7 @@ export type PublicStage = {
   cameraMirrors?: Record<string, boolean>;
   tabletopHidden?: boolean; visualTransition?: VisualTransition;
   cinematic?: PublicCinematicPlayback;
+  waiting?: PublicWaiting;
 };
 
 export function makeLayer(kind: Kind, rect: Rect, slot?: string): Layer {
@@ -137,8 +141,8 @@ export function prepareStudio(studio: Studio, t = unchangedName): Studio {
 }
 
 export function activeCampaign(studio: Studio): Campaign {
-  const { campaign, overlays, active, slots, music, description, emblem, transition, cinematics } = studio;
-  return { id: studio.campaignId ?? defaultCampaignId, campaign, overlays, active, slots, music, description, emblem, transition, cinematics };
+  const { campaign, overlays, active, slots, music, description, emblem, transition, cinematics, waitingScreen } = studio;
+  return { id: studio.campaignId ?? defaultCampaignId, campaign, overlays, active, slots, music, description, emblem, transition, cinematics, waitingScreen };
 }
 
 export function campaignList(studio: Studio) {

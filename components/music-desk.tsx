@@ -168,7 +168,9 @@ export function MusicDesk({ library, music, hosted, ready, onChange }: {
       </div>
       <aside className="music-mix" aria-label={t("Mix de música")}>
         <div className={"music-now " + (current ? "active" : "")}><AudioLines /><div><small>{playing.pausing ? t("Pausando…") : playing.paused ? t("Pausada") : current ? t("Em reprodução") : t("Em espera")}</small><strong>{current?.name ?? t("Nenhuma música")}</strong></div></div>
-        <div className="music-progress"><progress aria-label={t("Progresso da música")} max={current?.duration ?? 1} value={playing.elapsed} /><span>{musicTime(playing.elapsed)} / {musicTime(current?.duration ?? 0)}</span></div>
+        <div className="music-progress"><input type="range" min={0} max={playing.duration || 1}
+          step={.05} value={playing.elapsed} disabled={!current || !playing.duration} aria-label={t("Posição da música")}
+          onChange={event => music.seek(event.currentTarget.valueAsNumber)} /><span>{musicTime(playing.elapsed)} / {musicTime(playing.duration)}</span></div>
         <div className="music-transport">
           <button className="icon-btn" title={playing.paused ? t("Retomar música") : t("Pausar música")} disabled={!canControl} onClick={() => playing.paused ? void music.resume() : music.pause()}>{playing.paused ? <Play /> : <Pause />}</button>
           <button className="icon-btn" title={t("Parar música suavemente")} disabled={!canControl} onClick={() => music.stop(Math.min(3, crossfade || .5))}><Square /></button>

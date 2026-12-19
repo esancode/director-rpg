@@ -18,7 +18,7 @@ export const cinematicSchema = z.object({
   id: z.uuid(), name: z.string().trim().min(1).max(100), videoAssetId: videoFile,
   thumbnailAssetId: z.string().regex(/^[a-f0-9-]{36}\.(png|jpg|webp)$/).optional(),
   durationMs: timeMs.positive(), videoVolume: volume, musicAssetId: musicFile.optional(), musicVolume: volume,
-  musicOffsetMs: timeMs, musicStartMs: timeMs.optional(), fadeInMs: timeMs.max(12000), fadeOutMs: timeMs.max(12000),
+  musicOffsetMs: timeMs, musicStartMs: timeMs.optional(), musicLoop: z.boolean().optional(), fadeInMs: timeMs.max(12000), fadeOutMs: timeMs.max(12000),
   hideCameras: z.boolean(), hideOverlay: z.boolean(), tableMusic: z.enum(["keep", "pause", "duck"]),
   endBehavior: z.enum(["return", "freeze", "nextScene"]), nextSceneId: z.uuid().optional(),
   narration: z.array(cueSchema).max(250), pauseMarkers: z.array(pauseSchema).max(100),
@@ -42,7 +42,7 @@ export const cinematicCommands = [
   z.object({ action: z.literal("cinematic-remove"), id: z.uuid() }),
   z.object({ action: z.literal("cinematic-prepare"), session: z.uuid(), id: z.uuid(), playbackId: z.uuid() }),
   z.object({ action: z.literal("cinematic-control"), session: z.uuid(), playbackId: z.uuid(),
-    revision: z.number().int().nonnegative(), control: z.enum(["start", "pause", "resume", "seek", "stop", "ended", "mute"]),
+    revision: z.number().int().nonnegative(), control: z.enum(["start", "pause", "resume", "seek", "stop", "ended", "mute", "loop-music"]),
     positionMs: timeMs.optional(), holdMusic: z.boolean().optional() }),
 ] as const;
 export type CinematicCommand = z.infer<(typeof cinematicCommands)[number]>;
@@ -51,6 +51,7 @@ export type PublicCinematicPlayback = {
   playbackId: string; videoAssetId: string; musicAssetId?: string;
   durationMs: number; videoVolume: number; musicVolume: number; musicOffsetMs: number;
   musicStartMs?: number;
+  musicLoop?: boolean;
   fadeInMs: number; fadeOutMs: number; hideCameras: boolean; hideOverlay: boolean;
   status: "loading" | "playing" | "paused" | "ended";
   positionMs: number; serverTimestampMs: number; revision: number;
@@ -62,6 +63,7 @@ export type SessionCinematic = { id: string; playback: PublicCinematicPlayback }
 export function publicCinematic(c: Cinematic, playbackId: string, now: number): PublicCinematicPlayback {
   return { playbackId, videoAssetId: c.videoAssetId, musicAssetId: c.musicAssetId,
     durationMs: c.durationMs, videoVolume: c.videoVolume, musicVolume: c.musicVolume, musicOffsetMs: c.musicOffsetMs, musicStartMs: c.musicStartMs,
+    musicLoop: c.musicLoop,
     fadeInMs: c.fadeInMs, fadeOutMs: c.fadeOutMs, hideCameras: c.hideCameras, hideOverlay: c.hideOverlay,
     status: "loading", positionMs: 0, serverTimestampMs: now, revision: 0, musicMuted: false, holdMusic: true, musicShiftMs: 0 };
 }
@@ -80,6 +82,14 @@ export function cinematicMusicPosition(playback: PublicCinematicPlayback, now: n
   return Math.max(0, cinematicMusicElapsed(playback, now) + playback.musicOffsetMs);
 }
 
+export function loopPosition(seconds: number, duration: number) {
+  return Number.isFinite(duration) && duration > 0 ? seconds % duration : 0;
+}
+
+export function mediaFade(position: number, duration: number, fadeIn: number, fadeOut: number) {
+  return Math.max(0, Math.min(1, fadeIn ? position / fadeIn : 1, fadeOut ? (duration - position) / fadeOut : 1));
+}
+
 export function controlCinematic(current: PublicCinematicPlayback, command: CinematicControl, now: number): PublicCinematicPlayback | undefined {
   if (current.playbackId !== command.playbackId || current.revision !== command.revision) {
     throw new Error("A reprodução mudou. Tente novamente.");
@@ -93,6 +103,7 @@ export function controlCinematic(current: PublicCinematicPlayback, command: Cine
   }
   const revision = current.revision + 1;
   if (command.control === "mute") return { ...current, revision, musicMuted: !current.musicMuted };
+  if (command.control === "loop-music") return { ...current, revision, musicLoop: !current.musicLoop };
   const positionMs = Math.min(current.durationMs, command.positionMs ?? cinematicPosition(current, now));
   const resetMusic = command.control === "seek" || command.control === "start";
   const musicShiftMs = resetMusic ? 0 : current.musicShiftMs +

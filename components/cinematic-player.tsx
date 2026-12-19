@@ -2,7 +2,7 @@
 
 import { Maximize, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { cinematicMusicElapsed, cinematicMusicPosition, cinematicPosition, type PublicCinematicPlayback } from "@/lib/cinematics";
+import { cinematicMusicElapsed, cinematicMusicPosition, cinematicPosition, loopPosition, mediaFade, type PublicCinematicPlayback } from "@/lib/cinematics";
 import { fullscreen } from "@/lib/client";
 import { useTranslation } from "./language";
 
@@ -76,8 +76,7 @@ export function CinematicPlayer({ state, videoSrc, musicSrc, now, voiceVolume = 
       const position = cinematicPosition(state, clock);
       const playing = state.status === "playing" && clock >= state.serverTimestampMs && position < state.durationMs;
       synchronize(picture, position / 1000, playing, force);
-      const fade = Math.min(1, state.fadeInMs ? position / state.fadeInMs : 1,
-        state.fadeOutMs ? (state.durationMs - position) / state.fadeOutMs : 1);
+      const fade = mediaFade(position, state.durationMs, state.fadeInMs, state.fadeOutMs);
       picture.volume = state.videoVolume * voiceVolume * fade;
       if (playing && picture.paused && picture.readyState >= 2 && !playPending) {
         playPending = true;
@@ -91,9 +90,13 @@ export function CinematicPlayer({ state, videoSrc, musicSrc, now, voiceVolume = 
       const music = audio.current;
       if (music) {
         const musicPlays = (playing || (state.status === "paused" && !state.holdMusic)) && cinematicMusicElapsed(state, clock) >= 0;
-        const musicTime = cinematicMusicPosition(state, clock) / 1000;
+        const elapsed = cinematicMusicPosition(state, clock) / 1000;
+        const musicTime = state.musicLoop ? loopPosition(elapsed, music.duration) : elapsed;
         synchronize(music, musicTime, musicPlays, force);
-        music.volume = state.musicMuted ? 0 : state.musicVolume * musicVolume * fade;
+        const loopFade = state.musicLoop && Number.isFinite(music.duration)
+          ? mediaFade(musicTime, music.duration, Math.min(state.fadeInMs / 1000, music.duration / 2),
+            Math.min(state.fadeOutMs / 1000, music.duration / 2)) : 1;
+        music.volume = state.musicMuted ? 0 : state.musicVolume * musicVolume * fade * loopFade;
         if (musicPlays && music.paused && music.readyState >= 2 && musicTime < music.duration && !musicPending && !autoplayBlocked) {
           musicPending = true;
           void music.play().catch(error => {
@@ -136,8 +139,10 @@ export function CinematicPlayer({ state, videoSrc, musicSrc, now, voiceVolume = 
     const picture = video.current;
     const music = audio.current;
     if (picture) picture.muted = false;
-    if (state.status === "playing") {
-      void picture?.play().catch(() => setBlocked(true));
+    const clock = now();
+    const playing = state.status === "playing" && clock >= state.serverTimestampMs;
+    if (playing) void picture?.play().catch(() => setBlocked(true));
+    if ((playing || (state.status === "paused" && !state.holdMusic)) && cinematicMusicElapsed(state, clock) >= 0) {
       void music?.play().catch(() => setBlocked(true));
     }
     setBlocked(false);
@@ -150,11 +155,10 @@ export function CinematicPlayer({ state, videoSrc, musicSrc, now, voiceVolume = 
     {background}
     <video ref={video} src={videoSrc || undefined} preload="auto" playsInline disablePictureInPicture
       onCanPlay={() => setVideoStatus("ready")} onWaiting={() => setVideoStatus("loading")} onError={() => setVideoStatus("error")} />
-    {musicSrc && <audio ref={audio} src={musicSrc} preload="auto" onCanPlay={() => setAudioStatus("ready")}
+    {musicSrc && <audio ref={audio} src={musicSrc} loop={state.musicLoop} preload="auto" onCanPlay={() => setAudioStatus("ready")}
       onWaiting={() => setAudioStatus("loading")} onError={() => setAudioStatus("error")} />}
-    {visible && status === "error" && <div className="cinema-feedback"><p role="alert">{t("Mídia da cinematic indisponível neste navegador.")}</p>
+    {visible && status === "error" && <div className="cinema-feedback"><p role="alert">{t(clean ? "Mídia indisponível." : "Mídia da cinematic indisponível neste navegador.")}</p>
       <button className="btn" onClick={() => { setVideoStatus("loading"); setAudioStatus("loading"); video.current?.load(); audio.current?.load(); }}>{t("Tentar novamente")}</button></div>}
-    {visible && status === "loading" && <span className="cinema-loading" role="status">{t("Carregando cinematic…")}</span>}
     {visible && blocked && <button className="btn cinema-audio" onClick={unlock}><Volume2 />{t("Ativar áudio")}</button>}
     {visible && clean && <button className="icon-btn cinema-expand" title={t("Tela cheia")} aria-label={t("Tela cheia")}
       onClick={() => frame.current && void fullscreen(frame.current).catch(() => undefined)}><Maximize /></button>}

@@ -256,6 +256,8 @@ export function CinematicEditor({ initial, hosted, tracks, scenes, save, close }
               <option key={track.id} value={track.asset}>{track.name}</option>)}
           </select></label>
           <label>{t("Volume da música")}<input type="range" min={0} max={1} step={.01} value={item.musicVolume} onChange={e => edit({ musicVolume: +e.target.value })} /></label>
+          <label className="cinema-check"><input type="checkbox" checked={!!item.musicLoop} disabled={!item.musicAssetId}
+            onChange={e => edit({ musicLoop: e.target.checked })} />{t("Repetir música da cinematic")}</label>
           <TimeField label={t("Posição inicial da música (s)")} value={item.musicOffsetMs} onChange={musicOffsetMs => edit({ musicOffsetMs })} />
           <TimeField label={t("Entrada da música na timeline (s)")} value={item.musicStartMs ?? 0} onChange={musicStartMs => edit({ musicStartMs })} />
           <TimeField label="Fade-in (s)" value={item.fadeInMs} onChange={fadeInMs => edit({ fadeInMs })} />

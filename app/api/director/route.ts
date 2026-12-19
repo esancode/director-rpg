@@ -7,6 +7,7 @@ import { inviteRole as validInvite } from "@/lib/invites";
 import { directorLimits, inviteIsValid } from "@/lib/policy";
 import { cinematicCommands } from "@/lib/cinematics";
 import { changeCinematic } from "@/lib/cinematic-state";
+import { changeWaiting, publicWaiting, waitingCommands } from "@/lib/intermission";
 import { clearMasterAccess, ensureRoom, errorResponse, fail, freshSecret, grantMasterAccess, guestCookie, hash, limitRequest, liveConfigured, masterStudioRow, mediaToken, owner, readJson, requestAddress, requireOrigin, roomService, secretPattern, sessionIsActive, signalStage, studioRow, updateStudio, uuidPattern } from "@/lib/server";
 
 const privateResponse = { headers: { "Cache-Control": "private, no-store" } };
@@ -14,6 +15,7 @@ const actionSchema = z.discriminatedUnion("action", [
   ...musicCommand,
   ...campaignCommands,
   ...cinematicCommands,
+  ...waitingCommands,
   z.object({ action: z.literal("masterAccess"), key: z.string().length(43) }),
   z.object({ action: z.literal("closeMasterAccess") }),
   z.object({ action: z.literal("campaign"), name: z.string().trim().min(1).max(100) }),
@@ -65,6 +67,7 @@ export async function GET(req: Request) {
     const slot = current.role.role === "player" ? current.role.slot : undefined;
     const slotName = current.state.slots.find(s => s.id === slot)?.name;
     const stage = status === "approved" ? stageOf(current.state, true) : undefined;
+    if (stage && current.role.role === "player") stage.waiting = publicWaiting(current.session.waiting);
     return Response.json({ status, stage, slotName, campaign: current.state.campaign, role: current.role.role, revision: current.revision, serverNow: Date.now() }, privateResponse);
   } catch (error) { return errorResponse(error); }
 }
@@ -182,6 +185,11 @@ export async function POST(req: Request) {
         fail(409, "A campanha foi alterada. Abra novamente a operação.");
       }
       switch (command.action) {
+        case "waiting-settings": case "waiting-toggle":
+          if ("session" in command && (!state.session || !sessionIsActive(state.session))) fail(409, "A sessão expirou. Inicie outra.");
+          try { changeWaiting(state, command); }
+          catch (error) { fail(409, error instanceof Error ? error.message : "A sessão foi alterada."); }
+          break;
         case "cinematic-save": case "cinematic-remove": case "cinematic-prepare": case "cinematic-control":
           if ("session" in command && (!state.session || !sessionIsActive(state.session))) fail(409, "A sessão expirou. Inicie outra.");
           try { changeCinematic(state, command); }

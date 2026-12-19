@@ -2,7 +2,7 @@ import type { MusicTrack } from "./music-model";
 
 export type MusicPlayback = {
   current: MusicTrack | null; outgoing: string[]; loading: string | null;
-  elapsed: number; transition: number | null; paused: boolean; pausing: boolean; ending: boolean; error: string;
+  elapsed: number; duration: number; transition: number | null; paused: boolean; pausing: boolean; ending: boolean; error: string;
 };
 type Fade = { from: number; to: number; start: number; end: number };
 type Voice = {
@@ -11,7 +11,7 @@ type Voice = {
 };
 
 export const initialPlayback: MusicPlayback = {
-  current: null, outgoing: [], loading: null, elapsed: 0, transition: null, paused: false, pausing: false, ending: false, error: "",
+  current: null, outgoing: [], loading: null, elapsed: 0, duration: 0, transition: null, paused: false, pausing: false, ending: false, error: "",
 };
 
 export function equalPower(from: number, to: number, progress: number) {
@@ -210,6 +210,13 @@ export class MusicEngine {
     this.update();
   }
 
+  seek(seconds: number) {
+    const audio = this.current?.audio;
+    if (!audio || !Number.isFinite(audio.duration) || !Number.isFinite(seconds)) return;
+    audio.currentTime = Math.max(0, Math.min(seconds, Math.max(0, audio.duration - .01)));
+    this.update();
+  }
+
   pause() {
     this.cancelLoad();
     if (this.paused || !this.voices.length) { this.update(); return; }
@@ -293,7 +300,9 @@ export class MusicEngine {
     this.notify({
       current: current?.track ?? null,
       outgoing: this.voices.filter(voice => voice !== current || voice.envelope.to === 0).map(voice => voice.track.name),
-      elapsed: current?.audio.currentTime ?? 0, loading: this.loading, paused: this.paused, pausing: this.pauseAt !== undefined, ending: current?.envelope.to === 0, error: this.error,
+      elapsed: current?.audio.currentTime ?? 0,
+      duration: current && Number.isFinite(current.audio.duration) ? current.audio.duration : current?.track.duration ?? 0,
+      loading: this.loading, paused: this.paused, pausing: this.pauseAt !== undefined, ending: current?.envelope.to === 0, error: this.error,
       transition: transitioning && envelope ? Math.min(1, Math.max(0, (now - envelope.start) / (envelope.end - envelope.start))) : null,
     });
   }
