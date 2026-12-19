@@ -6,7 +6,7 @@ Execute `npm ci`, `npm run typecheck`, `npm run lint`, `npm test` e `npm run bui
 
 1. Crie dois mestres com contas de teste e abra cada um em um perfil separado. Confirme que cada um recebe três modelos editáveis. Edite o nome de um modelo e recarregue os dois perfis. A edição deve aparecer apenas para o titular.
 2. Crie uma campanha vazia, importe uma imagem e uma faixa. Copie IDs ou nomes de objetos do primeiro mestre para o segundo. O segundo deve receber indisponibilidade ou seu próprio objeto se já tiver conteúdo idêntico. Confirme também que o segundo não pode alterar o estado do primeiro.
-3. Em um banco descartável, aplique os dois SQLs e rode `tests/rls.sql` com `psql -v ON_ERROR_STOP=1`. O roteiro usa transação e rollback. Verifique também a expiração, revogação, rate limiting e a quota com limites baixos em staging.
+3. Em um banco descartável, aplique o schema e as migrações em ordem e rode `tests/rls.sql` com `psql -v ON_ERROR_STOP=1`. O roteiro usa transação e rollback. Verifique também a expiração, revogação, rate limiting e a quota com limites baixos em staging.
 4. Envie um WAV e um PNG válidos e arquivos com extensão trocada. A API deve confirmar apenas os objetos válidos. Teste uma resposta de orçamento esgotado e o reaproveitamento do mesmo áudio por hash.
 
 ## Mestre, jogador e espectador

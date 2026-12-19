@@ -24,6 +24,17 @@ begin
 end $$;
 reset role;
 
+insert into storage.objects (bucket_id, name, metadata) values
+  ('director-music','f18632b3-66a3-4aab-a34a-cf545924bc22/qa-finished.mp3','{"size":200}'),
+  ('director-video','f18632b3-66a3-4aab-a34a-cf545924bc22/pending/f18632b3-66a3-4aab-a34a-cf545924bc45/qa-validating.mp4','{"size":50}');
+insert into public.director_uploads (id, owner, bucket, name, max_bytes, state, expires_at) values
+  ('f18632b3-66a3-4aab-a34a-cf545924bc43','f18632b3-66a3-4aab-a34a-cf545924bc22',
+    'director-music','qa-finished.mp3',200,'validating',now() + interval '1 hour'),
+  ('f18632b3-66a3-4aab-a34a-cf545924bc44','f18632b3-66a3-4aab-a34a-cf545924bc22',
+    'director-assets','qa-expired.png',900,'open',now() - interval '1 hour'),
+  ('f18632b3-66a3-4aab-a34a-cf545924bc45','f18632b3-66a3-4aab-a34a-cf545924bc22',
+    'director-video','qa-validating.mp4',50,'validating',now() - interval '1 minute');
+
 set local role service_role;
 do $$
 declare now_ms bigint := extract(epoch from statement_timestamp()) * 1000;
@@ -36,9 +47,15 @@ begin
   if public.director_start_session('f18632b3-66a3-4aab-a34a-cf545924bc22',0,'f18632b3-66a3-4aab-a34a-cf545924bc32',
     jsonb_build_object('session',jsonb_build_object('startedAt',now_ms)),1,12) <> -2 then raise exception 'Teto de salas não aplicado'; end if;
   if not public.director_reserve_upload('f18632b3-66a3-4aab-a34a-cf545924bc41','f18632b3-66a3-4aab-a34a-cf545924bc21',
-    'director-assets','qa.png',100,20971520) then raise exception 'Reserva inicial recusada'; end if;
+    'director-assets','qa.png',100,100) then raise exception 'Reserva inicial recusada'; end if;
   if public.director_reserve_upload('f18632b3-66a3-4aab-a34a-cf545924bc42','f18632b3-66a3-4aab-a34a-cf545924bc21',
-    'director-assets','qa.png',100,20971520) then raise exception 'Reserva ultrapassou a quota'; end if;
+    'director-assets','qa.png',100,100) then raise exception 'Reserva ultrapassou a quota'; end if;
+  if not public.director_reserve_upload('f18632b3-66a3-4aab-a34a-cf545924bc46','f18632b3-66a3-4aab-a34a-cf545924bc22',
+    'director-music','qa-new.mp3',100,350) then raise exception 'Envio concluído ou expirado ocupou reserva indevida'; end if;
+  if public.director_reserve_upload('f18632b3-66a3-4aab-a34a-cf545924bc47','f18632b3-66a3-4aab-a34a-cf545924bc22',
+    'director-music','qa-over.mp3',1,350) then raise exception 'Arquivos e reservas não preencheram a cota'; end if;
+  if public.director_reserve_upload('f18632b3-66a3-4aab-a34a-cf545924bc47','f18632b3-66a3-4aab-a34a-cf545924bc22',
+    'director-music','qa-large.mp3',31457281,536870912) then raise exception 'Limite por arquivo não aplicado'; end if;
 end $$;
 reset role;
 rollback;
