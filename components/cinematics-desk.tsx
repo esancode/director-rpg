@@ -2,7 +2,7 @@
 
 import { Clapperboard, Clock3, Copy, Download, Eye, EyeOff, Film, Maximize, Mic, Music2, Pause, Pencil, Play, Plus, Repeat2, SkipBack, SkipForward, Square, Trash2, VolumeX, X } from "lucide-react";
 import { RoomEvent, type Room } from "livekit-client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { cinematicMusicPosition, controlCinematic, dramaticPause, publicCinematic, repeatsCinematicMusic,
   type Cinematic, type CinematicCommand, type CinematicControl, type PublicCinematicPlayback } from "@/lib/cinematics";
 import { useCinematicAsset } from "@/lib/cinematic-media";
@@ -16,7 +16,8 @@ import { useTranslation } from "./language";
 import type { DirectorMusic } from "./music-player";
 
 type Ready = { playbackId: string; status: MediaStatus };
-type Move = (control: CinematicControl["control"], positionMs?: number, holdMusic?: boolean) => Promise<unknown>;
+type ControlSettings = Pick<CinematicControl, "positionMs" | "holdMusic" | "musicVolume">;
+type Move = (control: CinematicControl["control"], settings?: ControlSettings) => Promise<unknown>;
 const localNow = () => Date.now();
 
 function newCinematic(name: string): Cinematic {
@@ -127,10 +128,10 @@ export function CinematicsDesk({ visible, hosted, studio, room, assets, now, act
       throw error;
     }
   }
-  const move: Move = async (control, positionMs, holdMusic) => {
+  const move: Move = async (control, settings) => {
     if (!session || !playback) return;
     const apply = () => act({ action: "cinematic-control", session: session.id, playbackId: playback.playbackId,
-      revision: playback.revision, control, positionMs, holdMusic });
+      revision: playback.revision, control, ...settings });
     if (control === "stop" && playback.status !== "loading" && !playback.exit && repeatsCinematicMusic(playback) &&
       playback.musicAssetId && !playback.musicMuted) {
       const track = studio.music?.tracks.find(track => track.asset === playback.musicAssetId);
@@ -224,7 +225,7 @@ function Rehearsal({ item, hosted, close, notify, scenes, tracks, renderStage }:
   const [clean, setClean] = useState(false);
   const song = tracks.find(track => track.id === destination?.sceneMusic);
   const songSrc = useCinematicAsset(song?.asset, hosted, true);
-  const move: Move = async (control, positionMs, holdMusic) => {
+  const move: Move = async (control, settings) => {
     if (control === "stop") { close(); return; }
     if (control === "ended" && item.endBehavior !== "freeze" && !repeatsCinematicMusic(state)) {
       const scene = item.endBehavior === "nextScene" && scenes.find(o => o.id === item.nextSceneId);
@@ -233,7 +234,7 @@ function Rehearsal({ item, hosted, close, notify, scenes, tracks, renderStage }:
       return;
     }
     setState(previous => controlCinematic(previous, { action: "cinematic-control", session: previous.playbackId,
-      playbackId: previous.playbackId, revision: previous.revision, control, positionMs, holdMusic }, Date.now()) ?? previous);
+      playbackId: previous.playbackId, revision: previous.revision, control, ...settings }, Date.now()) ?? previous);
   };
   if (destination) return <div className="cinema-session cinema-rehearsal cinema-rehearsal-destination">
     {renderStage(state, destination)}
@@ -259,17 +260,29 @@ function MasterCinematic({ item, playback, hosted, now, move, notify, insight, c
   const consumed = useRef(new Set<string>());
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
+  const [draftVolume, setDraftVolume] = useState<number>();
+  const musicVolume = draftVolume ?? playback.musicVolume;
   const status = playback.status;
   const usable = status !== "loading" && !suspended;
   useEffect(() => { if (usable) display.current?.focus({ preventScroll: true }); }, [usable]);
   const marker = status === "paused" ? item.pauseMarkers.find(pause => pause.timeMs === playback.positionMs) : undefined;
-  const action = async (control: CinematicControl["control"], time?: number, holdMusic?: boolean) => {
+  const action = async (control: CinematicControl["control"], settings?: ControlSettings) => {
     if (inFlight.current) return false;
     inFlight.current = true; setBusy(true);
-    try { await move(control, time, holdMusic); return true; }
+    try { await move(control, settings); return true; }
     catch (error) { notify(message(error), true); return false; }
     finally { inFlight.current = false; setBusy(false); }
   };
+  const commitMusicVolume = useEffectEvent(async (value: number) => {
+    if (inFlight.current) return;
+    if (value !== playback.musicVolume) await action("music-volume", { musicVolume: value });
+    setDraftVolume(current => current === value ? undefined : current);
+  });
+  useEffect(() => {
+    if (draftVolume === undefined || busy || playback.exit) return;
+    const timer = window.setTimeout(() => void commitMusicVolume(draftVolume), 180);
+    return () => clearTimeout(timer);
+  }, [busy, draftVolume, playback.exit]);
   useEffect(() => {
     if (!playback.exit) return;
     const timer = window.setTimeout(() => { void action("stop"); },
@@ -279,14 +292,14 @@ function MasterCinematic({ item, playback, hosted, now, move, notify, insight, c
   const toggle = () => {
     if (status === "ended") return;
     if (marker) consumed.current.add(marker.id);
-    void action(status === "playing" ? "pause" : "resume", status === "playing" ? position.current : undefined);
+    void (status === "playing" ? action("pause", { positionMs: position.current }) : action("resume"));
   };
   const seek = (delta: number) => {
     if (status === "ended") return;
     const next = Math.max(0, Math.min(item.durationMs, position.current + delta));
     for (const pause of item.pauseMarkers) if (pause.timeMs >= next) consumed.current.delete(pause.id);
     position.current = next;
-    void action("seek", next);
+    void action("seek", { positionMs: next });
   };
   function expand() {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
@@ -299,7 +312,8 @@ function MasterCinematic({ item, playback, hosted, now, move, notify, insight, c
     const pause = dramaticPause(item.pauseMarkers, Math.min(prior, time), ended ? item.durationMs : time, consumed.current);
     if (pause) {
       consumed.current.add(pause.id);
-      void action("pause", pause.timeMs, pause.pauseMusic).then(success => { if (!success) consumed.current.delete(pause.id); });
+      void action("pause", { positionMs: pause.timeMs, holdMusic: pause.pauseMusic })
+        .then(success => { if (!success) consumed.current.delete(pause.id); });
       return;
     }
     if (ended) void action("ended");
@@ -341,6 +355,12 @@ function MasterCinematic({ item, playback, hosted, now, move, notify, insight, c
               onClick={() => update({ enabled: !preferences.enabled })}>{preferences.enabled ? <Eye /> : <EyeOff />}</button>
             <button className="icon-btn" title={t("Silenciar música da cinematic")} aria-label={t("Silenciar música da cinematic")} aria-pressed={playback.musicMuted}
               disabled={!item.musicAssetId || busy} onClick={() => void action("mute")}><VolumeX /></button>
+            {item.musicAssetId && <label className="cinema-session-volume" title={t("Volume da música")}>
+              <input type="range" aria-label={t("Volume da música")} min={0} max={1} step={.01}
+                value={musicVolume} aria-valuetext={Math.round(musicVolume * 100) + "%"}
+                onChange={event => setDraftVolume(event.currentTarget.valueAsNumber)} />
+              <output aria-hidden="true">{Math.round(musicVolume * 100)}%</output>
+            </label>}
             <button className="icon-btn" title={t("Repetir música da cinematic")} aria-label={t("Repetir música da cinematic")}
               aria-pressed={!!playback.musicLoop} disabled={!item.musicAssetId || !!playback.exit || busy} onClick={() => void action("loop-music")}><Repeat2 /></button>
             {pauseCampaign && <button className="icon-btn" title={t("Pausar campanha")} aria-label={t("Pausar campanha")}

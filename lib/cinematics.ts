@@ -42,8 +42,9 @@ export const cinematicCommands = [
   z.object({ action: z.literal("cinematic-remove"), id: z.uuid() }),
   z.object({ action: z.literal("cinematic-prepare"), session: z.uuid(), id: z.uuid(), playbackId: z.uuid() }),
   z.object({ action: z.literal("cinematic-control"), session: z.uuid(), playbackId: z.uuid(),
-    revision: z.number().int().nonnegative(), control: z.enum(["start", "pause", "resume", "seek", "stop", "ended", "mute", "loop-music"]),
-    positionMs: timeMs.optional(), holdMusic: z.boolean().optional() }),
+    revision: z.number().int().nonnegative(), control: z.enum(["start", "pause", "resume", "seek", "stop", "ended", "mute", "loop-music", "music-volume"]),
+    positionMs: timeMs.optional(), holdMusic: z.boolean().optional(), musicVolume: volume.optional() })
+    .refine(command => command.control !== "music-volume" || command.musicVolume !== undefined),
 ] as const;
 export type CinematicCommand = z.infer<(typeof cinematicCommands)[number]>;
 export type CinematicControl = Extract<CinematicCommand, { action: "cinematic-control" }>;
@@ -120,6 +121,10 @@ export function controlCinematic(current: PublicCinematicPlayback, command: Cine
   const revision = current.revision + 1;
   if (command.control === "mute") return { ...current, revision, musicMuted: !current.musicMuted };
   if (command.control === "loop-music") return { ...current, revision, musicLoop: !current.musicLoop };
+  if (command.control === "music-volume") {
+    const level = volume.parse(command.musicVolume);
+    return { ...current, revision, musicVolume: level };
+  }
   const positionMs = Math.min(current.durationMs, command.positionMs ?? cinematicPosition(current, now));
   const resetMusic = command.control === "seek" || command.control === "start";
   const musicShiftMs = resetMusic ? 0 : current.musicShiftMs +

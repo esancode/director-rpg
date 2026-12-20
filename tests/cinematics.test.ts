@@ -81,6 +81,20 @@ test("a trilha em loop mantém seu relógio no último quadro até encerrar a ci
   assert.equal(stageOf(studio, true).cinematic, undefined);
 });
 
+test("o volume ao vivo chega ao palco sem alterar o relógio nem o volume salvo", () => {
+  const studio = newStudio();
+  studio.session = { id: sessionId, startedAt: 1, slots: {}, spectator: null, requests: [], capture: null };
+  changeCinematic(studio, { action: "cinematic-save", cinematic: { ...initial, musicLoop: true } });
+  changeCinematic(studio, { action: "cinematic-prepare", session: sessionId, id: initial.id, playbackId }, 1_000);
+  changeCinematic(studio, command("start", 0), 2_000);
+  const before = stageOf(studio, true).cinematic!;
+  changeCinematic(studio, { ...command("music-volume", 1), musicVolume: 0 }, 4_000);
+  const after = stageOf(studio, true).cinematic!;
+  assert.deepEqual(after, { ...before, musicVolume: 0, revision: 2 });
+  assert.equal(studio.cinematics?.[0].musicVolume, initial.musicVolume);
+  assert.throws(() => changeCinematic(studio, { ...command("music-volume", 2), musicVolume: 1.5 }), /<=1/);
+});
+
 test("o roteiro persiste na campanha e jamais entra no estado distribuído", () => {
   const studio = newStudio();
   changeCinematic(studio, { action: "cinematic-save", cinematic: initial });

@@ -588,6 +588,9 @@ label.cinema-check:not(.btn) { display: flex; align-items: center; gap: 7px; }
 .cinema-rehearsal-exit { position: absolute; bottom: 16px; }
 .cinema-session-controls { position: absolute; inset: auto 0 0; z-index: 3; min-height: 55px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 10px; background: #100d0edb; }
 .cinema-session-controls small { color: var(--muted); }
+.cinema-session-volume { display: inline-flex; align-items: center; gap: 6px; }
+.cinema-session-volume input { width: 84px; }
+.cinema-session-volume output { min-width: 4ch; font-variant-numeric: tabular-nums; }
 .cinema-feedback, .cinema-loading { position: absolute; z-index: 4; top: 30%; width: 100%; text-align: center; padding: 14px; }
 .cinema-audio, .cinema-expand { position: absolute; z-index: 4; top: 12px; left: 12px; }
 .cinema-expand { top: auto; bottom: 12px; }
