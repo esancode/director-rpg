@@ -1,4 +1,7 @@
 import type { MusicTrack } from "./music-model";
+import { loopPosition } from "./cinematics.ts";
+
+export type MusicHandoff = () => Promise<number>;
 
 export type MusicPlayback = {
   current: MusicTrack | null; outgoing: string[]; loading: string | null;
@@ -96,10 +99,10 @@ export class MusicEngine {
     return audio;
   }
 
-  async play(track: MusicTrack, seconds: number, publish: (stream: MediaStream) => Promise<void>) {
-    if (this.current?.track.id === track.id && this.current.envelope.to > 0) {
+  async play(track: MusicTrack, seconds: number, publish: (stream: MediaStream) => Promise<void>, handoff?: MusicHandoff) {
+    if (!handoff && this.current?.track.id === track.id && this.current.envelope.to > 0) {
       if (this.paused) await this.resume();
-      return;
+      return true;
     }
     this.pending?.abort();
     const request = new AbortController();
@@ -120,6 +123,8 @@ export class MusicEngine {
       await abortable(candidate.audio.play(), request.signal);
       request.signal.throwIfAborted();
 
+      const position = handoff ? await handoff() : 0;
+      request.signal.throwIfAborted();
       if (this.paused) {
         for (const voice of [...this.voices]) this.release(voice);
         this.resetPause();
@@ -132,14 +137,15 @@ export class MusicEngine {
         request.signal.throwIfAborted();
         this.release(quietest);
       }
-      const fade = this.voices.length ? seconds : 0;
+      const fade = this.voices.length || handoff ? seconds : 0;
       const start = context.currentTime;
-      candidate.audio.currentTime = 0;
+      candidate.audio.currentTime = handoff ? loopPosition(position, candidate.audio.duration) : 0;
       for (const voice of this.voices) this.schedule(voice, 0, fade, start);
       this.schedule(candidate, 1, fade, start);
       this.current = candidate;
       this.voices.push(candidate);
       candidate = undefined;
+      return true;
     } catch (reason) {
       if (!request.signal.aborted || request.signal.reason?.name !== "AbortError") this.error = reason instanceof DOMException && reason.name === "NotAllowedError"
         ? "O navegador bloqueou o áudio. Clique em reproduzir novamente para liberar o som."
@@ -147,6 +153,7 @@ export class MusicEngine {
       if (this.paused && this.pauseAt === undefined && this.voices.every(voice => voice.audio.paused)) {
         void this.context?.suspend().catch(() => undefined);
       }
+      return false;
     } finally {
       window.clearTimeout(expiry);
       if (candidate) this.release(candidate);

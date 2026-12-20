@@ -116,6 +116,8 @@ export const english: Readonly<Record<string, string>> = {
   "Vista do jogador": "Player view",
   "Silenciar música da cinematic": "Mute cinematic music",
   "Encerrar cinematic": "End cinematic",
+  "O vídeo fica no último quadro. Ao encerrar, a música continua no mixer da mesa.": "The video holds on the last frame. When you end the cinematic, the music continues in the table mixer.",
+  "Não foi possível continuar a música da cinematic.": "The cinematic music could not continue.",
   "A reprodução mudou. Tente novamente.": "Playback changed. Try again.",
   "Cinematic indisponível.": "Cinematic unavailable.",
   "Revise a duração, os intervalos e as sobreposições.": "Check the duration, gaps, and overlapping cues.",

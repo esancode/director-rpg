@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { changeCinematic } from "../lib/cinematic-state.ts";
 import { sampleClock } from "../lib/cinematic-clock.ts";
 import { cinematicMusicElapsed, cinematicMusicPosition, cinematicPosition, cinematicSchema, controlCinematic, cueAt,
-  distributeNarration, dramaticPause, loopPosition, publicCinematic, validNarration, type Cinematic, type CinematicControl } from "../lib/cinematics.ts";
+  distributeNarration, dramaticPause, loopPosition, playsCinematicMusic, publicCinematic, validNarration, type Cinematic, type CinematicControl } from "../lib/cinematics.ts";
 import { changeWaiting, publicWaiting } from "../lib/intermission.ts";
 import { changeCampaign, usesMusicAsset } from "../lib/campaigns.ts";
 import { newStudio, stageOf } from "../lib/model.ts";
@@ -56,6 +56,29 @@ test("repetição da música da cinematic preserva posição e relógio do víde
   assert.equal(loopPosition(26, 10), 6);
   assert.equal(loopPosition(20, 10), 0);
   assert.equal(controlCinematic(repeated, command("loop-music", 2), 21_000)?.musicLoop, false);
+});
+
+test("a trilha em loop mantém seu relógio no último quadro até encerrar a cinematic", () => {
+  const studio = newStudio();
+  const previous = studio.active;
+  const nextSceneId = studio.overlays.find(scene => scene.id !== previous)!.id;
+  studio.session = { id: sessionId, startedAt: 1, slots: {}, spectator: null, requests: [], capture: null };
+  changeCinematic(studio, { action: "cinematic-save", cinematic: { ...initial, musicLoop: true, endBehavior: "nextScene", nextSceneId } });
+  changeCinematic(studio, { action: "cinematic-prepare", session: sessionId, id: initial.id, playbackId }, 1_000);
+  changeCinematic(studio, command("start", 0), 2_000);
+  const playing = stageOf(studio, true).cinematic!;
+  assert.equal(playsCinematicMusic(playing, 2_500), false);
+  assert.equal(playsCinematicMusic(playing, 62_000), true);
+  changeCinematic(studio, command("ended", 1), 62_000);
+  const held = stageOf(studio, true).cinematic!;
+  assert.equal(held.status, "ended");
+  assert.equal(studio.active, previous);
+  assert.equal(cinematicMusicPosition(held, 62_000), cinematicMusicPosition(playing, 62_000));
+  assert.equal(cinematicPosition(held, 66_000), initial.durationMs);
+  assert.equal(playsCinematicMusic(held, 66_000), true);
+  assert.equal(cinematicMusicPosition(held, 66_000), cinematicMusicPosition(held, 62_000) + 4_000);
+  changeCinematic(studio, command("stop", 2), 66_000);
+  assert.equal(stageOf(studio, true).cinematic, undefined);
 });
 
 test("o roteiro persiste na campanha e jamais entra no estado distribuído", () => {

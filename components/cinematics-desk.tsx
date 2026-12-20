@@ -3,7 +3,7 @@
 import { Clapperboard, Clock3, Copy, Download, Eye, EyeOff, Film, Maximize, Mic, Music2, Pause, Pencil, Play, Plus, Repeat2, SkipBack, SkipForward, Square, Trash2, VolumeX, X } from "lucide-react";
 import { RoomEvent, type Room } from "livekit-client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { controlCinematic, dramaticPause, publicCinematic,
+import { cinematicMusicPosition, controlCinematic, dramaticPause, publicCinematic, repeatsCinematicMusic,
   type Cinematic, type CinematicCommand, type CinematicControl, type PublicCinematicPlayback } from "@/lib/cinematics";
 import { useCinematicAsset } from "@/lib/cinematic-media";
 import { fullscreen, message, type AssetSource } from "@/lib/client";
@@ -46,6 +46,7 @@ export function CinematicsDesk({ visible, hosted, studio, room, assets, now, act
   const [present, setPresent] = useState<string[]>([]);
   const [running, setRunning] = useState(false);
   const operation = useRef(false);
+  const continuingMusic = useRef<string>(undefined);
   const library = studio.cinematics ?? [];
   const session = studio.session;
   const active = session?.cinematic;
@@ -93,7 +94,9 @@ export function CinematicsDesk({ visible, hosted, studio, room, assets, now, act
     if (tableMode === "duck") music.setAttenuation(.25);
     return () => {
       if (tableMode === "duck") music.setAttenuation(1);
-      if (restore && music.playback.getState().current?.id === player.current?.id) void music.resume()?.catch(() => undefined);
+      if (restore && continuingMusic.current !== liveId && music.playback.getState().current?.id === player.current?.id) {
+        void music.resume()?.catch(() => undefined);
+      }
     };
   }, [liveId, music, tableMode]);
 
@@ -126,9 +129,28 @@ export function CinematicsDesk({ visible, hosted, studio, room, assets, now, act
   }
   const move: Move = async (control, positionMs, holdMusic) => {
     if (!session || !playback) return;
-    const next = await act({ action: "cinematic-control", session: session.id, playbackId: playback.playbackId,
+    const apply = () => act({ action: "cinematic-control", session: session.id, playbackId: playback.playbackId,
       revision: playback.revision, control, positionMs, holdMusic });
-    if (control === "ended" && live?.endBehavior === "nextScene" && live.nextSceneId === next.active) {
+    if (control === "stop" && playback.status !== "loading" && !playback.exit && repeatsCinematicMusic(playback) &&
+      playback.musicAssetId && !playback.musicMuted) {
+      const track = studio.music?.tracks.find(track => track.asset === playback.musicAssetId);
+      const continuation: MusicTrack = {
+        id: track?.id ?? playback.playbackId, asset: playback.musicAssetId,
+        name: track?.name ?? live?.name ?? t("Música vinculada"), duration: track?.duration ?? null,
+        importedAt: track?.importedAt ?? now(), repeat: true, volume: playback.musicVolume,
+      };
+      const resumed = await music.play(continuation, .18, async () => {
+        continuingMusic.current = playback.playbackId;
+        try { await apply(); }
+        catch (error) { continuingMusic.current = undefined; throw error; }
+        return cinematicMusicPosition(playback, now()) / 1000;
+      });
+      if (!resumed) throw new Error(music.playback.getState().error || t("Não foi possível continuar a música da cinematic."));
+      selectDirection();
+      return;
+    }
+    const next = await apply();
+    if (control === "ended" && !repeatsCinematicMusic(playback) && live?.endBehavior === "nextScene" && live.nextSceneId === next.active) {
       selectDirection();
       const overlay = next.overlays.find(scene => scene.id === next.active);
       const track = next.music?.tracks.find(track => track.id === overlay?.sceneMusic && track.asset);
@@ -204,7 +226,7 @@ function Rehearsal({ item, hosted, close, notify, scenes, tracks, renderStage }:
   const songSrc = useCinematicAsset(song?.asset, hosted, true);
   const move: Move = async (control, positionMs, holdMusic) => {
     if (control === "stop") { close(); return; }
-    if (control === "ended" && item.endBehavior !== "freeze") {
+    if (control === "ended" && item.endBehavior !== "freeze" && !repeatsCinematicMusic(state)) {
       const scene = item.endBehavior === "nextScene" && scenes.find(o => o.id === item.nextSceneId);
       if (scene) setDestination(scene);
       else close();
@@ -255,7 +277,7 @@ function MasterCinematic({ item, playback, hosted, now, move, notify, insight, c
     return () => clearTimeout(timer);
   });
   const toggle = () => {
-    if (status === "ended") { void action("stop"); return; }
+    if (status === "ended") return;
     if (marker) consumed.current.add(marker.id);
     void action(status === "playing" ? "pause" : "resume", status === "playing" ? position.current : undefined);
   };
@@ -313,14 +335,14 @@ function MasterCinematic({ item, playback, hosted, now, move, notify, insight, c
             <span>{cinematicTime(time)} / {cinematicTime(item.durationMs)}</span>
             <button className="icon-btn" title={t("Retroceder 5 segundos")} aria-label={t("Retroceder 5 segundos")} disabled={busy || status === "ended"} onClick={() => seek(-5000)}><SkipBack /></button>
             <button className="icon-btn" title={t(status === "playing" ? "Pausar" : "Continuar")} aria-label={t(status === "playing" ? "Pausar" : "Continuar")}
-              disabled={busy} onClick={toggle}>{status === "playing" ? <Pause /> : <Play />}</button>
+              disabled={busy || status === "ended"} onClick={toggle}>{status === "playing" ? <Pause /> : <Play />}</button>
             <button className="icon-btn" title={t("Avançar 5 segundos")} aria-label={t("Avançar 5 segundos")} disabled={busy || status === "ended"} onClick={() => seek(5000)}><SkipForward /></button>
             <button className="icon-btn" title="Teleprompter" aria-label="Teleprompter" aria-pressed={preferences.enabled}
               onClick={() => update({ enabled: !preferences.enabled })}>{preferences.enabled ? <Eye /> : <EyeOff />}</button>
             <button className="icon-btn" title={t("Silenciar música da cinematic")} aria-label={t("Silenciar música da cinematic")} aria-pressed={playback.musicMuted}
               disabled={!item.musicAssetId || busy} onClick={() => void action("mute")}><VolumeX /></button>
             <button className="icon-btn" title={t("Repetir música da cinematic")} aria-label={t("Repetir música da cinematic")}
-              aria-pressed={!!playback.musicLoop} disabled={!item.musicAssetId || busy} onClick={() => void action("loop-music")}><Repeat2 /></button>
+              aria-pressed={!!playback.musicLoop} disabled={!item.musicAssetId || !!playback.exit || busy} onClick={() => void action("loop-music")}><Repeat2 /></button>
             {pauseCampaign && <button className="icon-btn" title={t("Pausar campanha")} aria-label={t("Pausar campanha")}
               disabled={busy} onClick={pauseCampaign}><Clock3 /></button>}
             {insight && <small>{insight}</small>}

@@ -74,8 +74,24 @@ export function cinematicPosition(playback: PublicCinematicPlayback, now: number
 }
 
 export function cinematicMusicElapsed(playback: PublicCinematicPlayback, now: number) {
-  const elapsed = playback.status === "paused" && !playback.holdMusic ? Math.max(0, now - playback.serverTimestampMs) : 0;
-  return cinematicPosition(playback, now) + playback.musicShiftMs + elapsed - (playback.musicStartMs ?? 0);
+  const advancing = playback.status === "playing" ||
+    (playback.status === "paused" && !playback.holdMusic) ||
+    (playback.status === "ended" && repeatsCinematicMusic(playback));
+  const position = playback.positionMs + (advancing ? Math.max(0, now - playback.serverTimestampMs) : 0);
+  return (playback.status === "playing" && !repeatsCinematicMusic(playback) ? Math.min(position, playback.durationMs) : position) +
+    playback.musicShiftMs - (playback.musicStartMs ?? 0);
+}
+
+export function repeatsCinematicMusic(playback: PublicCinematicPlayback) {
+  return !!playback.musicAssetId && !!playback.musicLoop;
+}
+
+export function playsCinematicMusic(playback: PublicCinematicPlayback, now: number) {
+  const repeat = repeatsCinematicMusic(playback);
+  const playing = (playback.status === "playing" && now >= playback.serverTimestampMs &&
+    (repeat || cinematicPosition(playback, now) < playback.durationMs)) ||
+    (playback.status === "paused" && !playback.holdMusic) || (playback.status === "ended" && repeat);
+  return playing && cinematicMusicElapsed(playback, now) >= 0;
 }
 
 export function cinematicMusicPosition(playback: PublicCinematicPlayback, now: number) {
@@ -109,7 +125,7 @@ export function controlCinematic(current: PublicCinematicPlayback, command: Cine
   const musicShiftMs = resetMusic ? 0 : current.musicShiftMs +
     (current.status === "paused" && !current.holdMusic ? Math.max(0, now - current.serverTimestampMs) : 0);
   if (command.control === "ended") return { ...current, revision, status: "ended", positionMs: current.durationMs,
-    serverTimestampMs: now, holdMusic: true, musicShiftMs };
+    serverTimestampMs: Math.min(now, current.serverTimestampMs + current.durationMs - current.positionMs), holdMusic: true, musicShiftMs };
   if (command.control === "pause") return { ...current, revision, status: "paused", positionMs, serverTimestampMs: now,
     holdMusic: command.holdMusic ?? true, musicShiftMs };
   const playing = command.control === "start" || command.control === "resume" || current.status === "playing";

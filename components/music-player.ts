@@ -3,7 +3,7 @@
 import { AudioPresets, ConnectionState, RoomEvent, Track, type Room } from "livekit-client";
 import { useEffect, useRef, useState } from "react";
 import { createStore } from "zustand/vanilla";
-import { initialPlayback, MusicEngine } from "@/lib/music-engine";
+import { initialPlayback, MusicEngine, type MusicHandoff } from "@/lib/music-engine";
 import { loadMusic } from "@/lib/music-files";
 import { musicTrackName, type MusicLibrary, type MusicTrack } from "@/lib/music-model";
 
@@ -53,7 +53,7 @@ function makeDirectorMusic(hosted: boolean) {
   }
   return {
     playback,
-    play: (track: MusicTrack, fade: number) => player().play(track, fade, publish),
+    play: (track: MusicTrack, fade: number, handoff?: MusicHandoff) => player().play(track, fade, publish, handoff),
     pause: () => engine?.pause(),
     seek: (seconds: number) => engine?.seek(seconds),
     resume: () => engine?.resume(),

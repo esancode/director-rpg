@@ -1,4 +1,4 @@
-import { controlCinematic, publicCinematic, type CinematicCommand } from "./cinematics.ts";
+import { controlCinematic, publicCinematic, repeatsCinematicMusic, type CinematicCommand } from "./cinematics.ts";
 import { activateOverlay, defaultTransition, type Studio } from "./model.ts";
 
 export function changeCinematic(studio: Studio, command: CinematicCommand, now = Date.now()) {
@@ -6,7 +6,7 @@ export function changeCinematic(studio: Studio, command: CinematicCommand, now =
   if (command.action === "cinematic-save") {
     const item = command.cinematic;
     if (studio.session?.cinematic?.id === item.id) throw new Error("Encerre a reprodução ou o pré-carregamento antes de editar.");
-    if (item.endBehavior === "nextScene" && !studio.overlays.some(scene => scene.id === item.nextSceneId)) {
+    if (item.endBehavior === "nextScene" && !(item.musicLoop && item.musicAssetId) && !studio.overlays.some(scene => scene.id === item.nextSceneId)) {
       throw new Error("Selecione uma cena de destino.");
     }
     const existing = library.some(c => c.id === item.id);
@@ -34,6 +34,10 @@ export function changeCinematic(studio: Studio, command: CinematicCommand, now =
   const item = active && library.find(c => c.id === active.id);
   if (!active || !item) throw new Error("Cinematic indisponível.");
   const next = controlCinematic(active.playback, command, now);
+  if (command.control === "ended" && next && repeatsCinematicMusic(next)) {
+    active.playback = next;
+    return;
+  }
   if (command.control === "ended" && item.endBehavior === "nextScene") {
     const scene = studio.overlays.find(o => o.id === item.nextSceneId);
     if (scene) {

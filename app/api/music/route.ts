@@ -33,7 +33,8 @@ export async function GET(req: Request) {
     const parsed = musicFile.safeParse(params.get("asset"));
     const asset = parsed.success ? parsed.data : fail(404, "Faixa indisponível.");
     const { state } = await studioRow(identity);
-    if (!state.music?.tracks.some(track => track.asset === asset)) return fail(404, "Faixa indisponível.");
+    if (!state.music?.tracks.some(track => track.asset === asset) &&
+      !state.cinematics?.some(cinematic => cinematic.musicAssetId === asset)) return fail(404, "Faixa indisponível.");
     const { data, error } = await db().storage.from(musicBucket).createSignedUrl(identity + "/" + asset, 120);
     if (error || !data) return fail(404, "Arquivo de áudio indisponível.");
     if (params.get("source") === "1") {

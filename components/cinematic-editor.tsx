@@ -258,6 +258,7 @@ export function CinematicEditor({ initial, hosted, tracks, scenes, save, close }
           <label>{t("Volume da música")}<input type="range" min={0} max={1} step={.01} value={item.musicVolume} onChange={e => edit({ musicVolume: +e.target.value })} /></label>
           <label className="cinema-check"><input type="checkbox" checked={!!item.musicLoop} disabled={!item.musicAssetId}
             onChange={e => edit({ musicLoop: e.target.checked })} />{t("Repetir música da cinematic")}</label>
+          {item.musicLoop && item.musicAssetId && <small className="muted">{t("O vídeo fica no último quadro. Ao encerrar, a música continua no mixer da mesa.")}</small>}
           <TimeField label={t("Posição inicial da música (s)")} value={item.musicOffsetMs} onChange={musicOffsetMs => edit({ musicOffsetMs })} />
           <TimeField label={t("Entrada da música na timeline (s)")} value={item.musicStartMs ?? 0} onChange={musicStartMs => edit({ musicStartMs })} />
           <TimeField label="Fade-in (s)" value={item.fadeInMs} onChange={fadeInMs => edit({ fadeInMs })} />
@@ -265,11 +266,12 @@ export function CinematicEditor({ initial, hosted, tracks, scenes, save, close }
           <label>{t("Música da mesa")}<select value={item.tableMusic} onChange={e => edit({ tableMusic: e.target.value as Cinematic["tableMusic"] })}>
             <option value="keep">{t("Manter")}</option><option value="pause">{t("Pausar")}</option><option value="duck">{t("Reduzir volume")}</option>
           </select></label>
-          <label>{t("Ao finalizar")}<select value={item.endBehavior} onChange={e => edit({ endBehavior: e.target.value as Cinematic["endBehavior"] })}>
+          <label>{t("Ao finalizar")}<select value={item.musicLoop && item.musicAssetId ? "freeze" : item.endBehavior}
+            disabled={!!(item.musicLoop && item.musicAssetId)} onChange={e => edit({ endBehavior: e.target.value as Cinematic["endBehavior"] })}>
             <option value="return">{t("Retornar à cena anterior")}</option><option value="freeze">{t("Congelar último frame")}</option>
             <option value="nextScene">{t("Transicionar para uma cena")}</option>
           </select></label>
-          {item.endBehavior === "nextScene" && <label>{t("Cena de destino")}<select value={item.nextSceneId ?? ""} onChange={e => edit({ nextSceneId: e.target.value || undefined })}>
+          {item.endBehavior === "nextScene" && !(item.musicLoop && item.musicAssetId) && <label>{t("Cena de destino")}<select value={item.nextSceneId ?? ""} onChange={e => edit({ nextSceneId: e.target.value || undefined })}>
             <option value="">{t("Selecione uma cena")}</option>{scenes.map(scene => <option key={scene.id} value={scene.id}>{scene.name}</option>)}
           </select></label>}
           <label className="cinema-check"><input type="checkbox" checked={item.hideOverlay} onChange={e => edit({ hideOverlay: e.target.checked })} />{t("Ocultar overlay")}</label>

@@ -2,7 +2,7 @@
 
 import { Maximize, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { cinematicMusicElapsed, cinematicMusicPosition, cinematicPosition, loopPosition, mediaFade, type PublicCinematicPlayback } from "@/lib/cinematics";
+import { cinematicMusicElapsed, cinematicMusicPosition, cinematicPosition, loopPosition, mediaFade, playsCinematicMusic, type PublicCinematicPlayback } from "@/lib/cinematics";
 import { fullscreen } from "@/lib/client";
 import { useTranslation } from "./language";
 
@@ -89,14 +89,15 @@ export function CinematicPlayer({ state, videoSrc, musicSrc, now, voiceVolume = 
       }
       const music = audio.current;
       if (music) {
-        const musicPlays = (playing || (state.status === "paused" && !state.holdMusic)) && cinematicMusicElapsed(state, clock) >= 0;
+        const musicPlays = playsCinematicMusic(state, clock);
         const elapsed = cinematicMusicPosition(state, clock) / 1000;
         const musicTime = state.musicLoop ? loopPosition(elapsed, music.duration) : elapsed;
         synchronize(music, musicTime, musicPlays, force);
         const loopFade = state.musicLoop && Number.isFinite(music.duration)
           ? mediaFade(musicTime, music.duration, Math.min(state.fadeInMs / 1000, music.duration / 2),
             Math.min(state.fadeOutMs / 1000, music.duration / 2)) : 1;
-        music.volume = state.musicMuted ? 0 : state.musicVolume * musicVolume * fade * loopFade;
+        const musicFade = state.musicLoop ? mediaFade(cinematicMusicElapsed(state, clock), Infinity, state.fadeInMs, 0) : fade;
+        music.volume = state.musicMuted ? 0 : state.musicVolume * musicVolume * musicFade * loopFade;
         if (musicPlays && music.paused && music.readyState >= 2 && musicTime < music.duration && !musicPending && !autoplayBlocked) {
           musicPending = true;
           void music.play().catch(error => {
@@ -142,7 +143,7 @@ export function CinematicPlayer({ state, videoSrc, musicSrc, now, voiceVolume = 
     const clock = now();
     const playing = state.status === "playing" && clock >= state.serverTimestampMs;
     if (playing) void picture?.play().catch(() => setBlocked(true));
-    if ((playing || (state.status === "paused" && !state.holdMusic)) && cinematicMusicElapsed(state, clock) >= 0) {
+    if (playsCinematicMusic(state, clock)) {
       void music?.play().catch(() => setBlocked(true));
     }
     setBlocked(false);
